@@ -11,12 +11,14 @@ const copy = {
   pt: {
     title: 'Ferramentas que eu uso',
     text: 'As que estão em verde são as do dia a dia. Pode pegar e jogar: os blocos têm física de verdade.',
+    short: 'Pode pegar e jogar os blocos. Em verde, as do dia a dia.',
     reset: 'Soltar de novo',
     canvasLabel: 'Blocos 3D com o nome de cada ferramenta, que caem e podem ser arremessados.',
   },
   en: {
     title: 'Tools I use',
     text: 'The green ones are my everyday tools. Go ahead and throw them around: the blocks have real physics.',
+    short: 'Grab the blocks and throw them. Green ones are everyday tools.',
     reset: 'Drop them again',
     canvasLabel: '3D blocks with the name of each tool, which fall and can be thrown.',
   },
@@ -29,10 +31,12 @@ const groups = Object.entries(toolGroups).map(([key, label]) => ({
 }));
 ---
 
-<section class="stack wrap" aria-labelledby="stack-title" data-marco="obra1@0 obra2@fim">
-  <div class="stack-copy">
+<section class="stack wrap parada" aria-labelledby="stack-title" data-marco="obra1@0 obra2@fim">
+  <div class="quadro">
+  <div class="stack-copy cartao">
     <h2 id="stack-title" class="section-title" data-reveal="title">{copy.title}</h2>
-    <p class="lede">{copy.text}</p>
+    <p class="lede longo">{copy.text}</p>
+    <p class="lede so-em-pe">{copy.short}</p>
     <dl class="groups" data-reveal="stagger">
       {
         groups.map((g) => (
@@ -55,6 +59,7 @@ const groups = Object.entries(toolGroups).map(([key, label]) => ({
   <div class="pit" data-stack data-names={JSON.stringify(tools.map((t) => t.name))} data-daily={JSON.stringify(daily)}>
     <canvas aria-hidden="true"></canvas>
     <p class="visually-hidden">{copy.canvasLabel}</p>
+  </div>
   </div>
 </section>
 

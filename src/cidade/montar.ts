@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import reflexosUrl from '../assets/cidade/reflexos.png?url';
 import { mergulho } from '../scripts/mergulho';
+import { EM_PE, descanso, noPalco } from '../scripts/palco';
 import { currentScheme } from '../scripts/theme';
 import { sorteio } from '../viagem/modelagem';
 import { Percurso, Pintor } from '../viagem/motor';
@@ -12,7 +13,7 @@ import { criaCenario } from './cenario';
 import { criaFim } from './fim';
 import { criaQuarteirao } from './quarteirao';
 import { criaQuarto } from './quarto';
-import { PARADAS, arruma, comTempo, emPe, indice, leMarcos, tempoDaRolagem, type Marco } from './rota';
+import { PARADAS, PARADAS_EM_PE, arruma, comTempo, indice, leMarcos, marcosPresos, tempoDaRolagem, type Marco } from './rota';
 
 const raiz = document.documentElement;
 /** Parada em que começa a animação própria de cada lugar. */
@@ -119,13 +120,16 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   /* ---- tamanho e resolução ---- */
   let escala = Math.min(devicePixelRatio, leve ? 1.25 : 1.5);
   const teto = escala;
-  const deitado = new Percurso(comTempo(PARADAS)), retrato = new Percurso(comTempo(PARADAS.map(emPe)));
-  let percurso = deitado, L = 0, A = 0;
+  const deitado = new Percurso(comTempo(PARADAS)), retrato = new Percurso(comTempo(PARADAS_EM_PE));
+  let percurso = deitado, rota = PARADAS, L = 0, A = 0, subida = 1;
   function ajusta() {
     const l = canvas.clientWidth || innerWidth, a = canvas.clientHeight || innerHeight;
     const nl = Math.max(2, Math.round(l * escala)), na = Math.max(2, Math.round(a * escala));
-    percurso = l / a < 0.9 ? retrato : deitado;
+    percurso = noPalco() ? retrato : deitado;
+    rota = noPalco() ? PARADAS_EM_PE : PARADAS;
     camera.aspect = l / a;
+    // Tablet em pé: o cartão ocupa menos da altura, então a cena sobe menos.
+    subida = noPalco() ? mistura(1, 0.55, suave(0.58, 0.7, camera.aspect)) : 1;
     if (nl === L && na === A) return;
     L = nl;
     A = na;
@@ -152,9 +156,14 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   const alvos = [...document.querySelectorAll<HTMLElement>('[data-marco]')];
   let marcos: Marco[] = [];
   function mede() {
+    // Em pé, a janela é a do quadro preso (100svh): innerHeight muda quando a barra do navegador some.
+    const presa = noPalco(), janela = (presa && document.querySelector<HTMLElement>('.parada .quadro')?.offsetHeight) || innerHeight;
+    const primeira = document.querySelector('.parada');
     const l = alvos.flatMap((el) => {
+      if (!el.getClientRects().length) return [];
       const b = el.getBoundingClientRect();
-      return leMarcos(el.dataset.marco!, b.top + scrollY, b.height, innerHeight);
+      if (presa && el.classList.contains('parada')) return marcosPresos(el.dataset.marcoEmPe ?? el.dataset.marco!, b.top + scrollY, b.height, janela, el === primeira);
+      return leMarcos(el.dataset.marco!, b.top + scrollY, b.height, janela, rota);
     });
     marcos = arruma(l, document.documentElement.scrollHeight - innerHeight);
   }
@@ -180,7 +189,7 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
     if (camera.aspect >= 0.9 && camera.aspect < 1.6) camera.fov *= mistura(1.3, 1, (camera.aspect - 0.9) / 0.7);
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8] = -percurso.desvio[0];
-    camera.projectionMatrix.elements[9] = -percurso.desvio[1];
+    camera.projectionMatrix.elements[9] = -percurso.desvio[1] * subida;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
 
@@ -203,8 +212,10 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
       const d = Math.abs(l.x - camera.position.x);
       l.grupo.visible = alto || d < 34;
       if (!l.anima || !(alto ? d < 48 : d < 15)) continue;
-      const cenaDe = CENA_DE.find(([, x]) => x === l.x);
-      l.anima({ dt, tempo, u: cenaDe ? limita(t - indice(cenaDe[0]), 0, 2) : 0 });
+      const cenaDe = CENA_DE.find(([, x]) => x === l.x), passo = cenaDe ? t - indice(cenaDe[0], rota) : 0;
+      // Em pé a rolagem descansa num ponto só, então a cena acontece inteira assim que a câmera chega.
+      const u = percurso === retrato ? +(passo > -0.1 && passo < 1.2) : limita(passo, 0, 2);
+      l.anima({ dt, tempo, u: cenaDe ? u : 0 });
       mexeu = true;
     }
     cenario.anima(tempo, dt, camera, cenario.fioEm(foco.x));
@@ -212,7 +223,7 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
     // A sombra anda em passos, para não tremer, e só é refeita quando precisa.
     const cx = Math.round(foco.x / 3) * 3, cz = 0;
     const agora = `${cx}`;
-    if (agora !== celula || (mexeu && ++piscar % 3 === 0)) {
+    if (agora !== celula || (mexeu && ++piscar % (leve ? 6 : 3) === 0)) {
       celula = agora;
       astro.target.position.set(cx, 4, cz);
       astro.position.set(cx + mistura(16, -17, dia), mistura(40, 46, dia), 38);
@@ -231,7 +242,7 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   camera.updateMatrixWorld();
   renderer.setRenderTarget(pintor.cena);
   await renderer.compileAsync(cena, camera);
-  for (const t of [indice('conta2'), indice('sobre1'), 1]) {
+  for (const t of [indice('conta2', rota), indice('sobre1', rota), 1]) {
     pinta(t, 0);
     await respira();
   }
@@ -276,13 +287,16 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
 
   /* ---- passeio até a próxima parada, pelo botão do topo ---- */
   let ate: { de: number; para: number; t: number; alvo: HTMLElement } | null = null;
-  for (const e of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(e, () => (ate = null), { passive: true });
+  // O encaixe da rolagem (celular em pé) puxaria a página de volta a cada quadro do passeio.
+  const para = () => { if (ate) raiz.style.scrollSnapType = ''; ate = null; };
+  for (const e of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(e, para, { passive: true });
   document.querySelectorAll<HTMLElement>('[data-viajar]').forEach((b) =>
     b.addEventListener('click', (e) => {
       const alvo = document.querySelector<HTMLElement>(b.getAttribute('href')!);
       if (!alvo) return;
       e.preventDefault();
-      ate = { de: scrollY, para: alvo.getBoundingClientRect().top + scrollY + innerHeight * 0.02, t: 0, alvo };
+      raiz.style.scrollSnapType = 'none';
+      ate = { de: scrollY, para: noPalco() ? descanso(alvo) : alvo.getBoundingClientRect().top + scrollY + innerHeight * 0.02, t: 0, alvo };
     }),
   );
 
@@ -290,6 +304,8 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   let rolagem = scrollY;
   addEventListener('scroll', () => (rolagem = scrollY), { passive: true });
   let S = tempoDaRolagem(rolagem, marcos), antes = 0, rodando = false;
+  // Virou o aparelho: a outra rota tem outra contagem, então a câmera vai direto.
+  EM_PE.addEventListener('change', () => { ajusta(); mede(); S = tempoDaRolagem(rolagem, marcos); });
   if (direto) chega();
   function quadro(agora: number) {
     if (!rodando) return;
@@ -302,7 +318,7 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
         // Como numa âncora comum: o teclado e o leitor de tela continuam daqui.
         ate.alvo.tabIndex = -1;
         ate.alvo.focus({ preventScroll: true });
-        ate = null;
+        para();
       }
     }
     const alvoDia = currentScheme() === 'light' ? 1 : 0;

@@ -48,6 +48,10 @@ const copy = {
     live: 'No ar',
     booksTitle: 'Lendo',
     allBooks: 'Ver a estante',
+    of: 'de',
+    more: 'Ver mais',
+    moreJob: 'Ver tudo o que fiz aqui',
+    less: 'Fechar',
   },
   en: {
     title: 'Gabriel Maciel, backend developer',
@@ -76,6 +80,10 @@ const copy = {
     live: 'Live',
     booksTitle: 'Reading',
     allBooks: 'See the shelf',
+    of: 'of',
+    more: 'Read more',
+    moreJob: 'See everything I did here',
+    less: 'Close',
   },
 }[locale];
 
@@ -97,8 +105,9 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
   <Cidade locale={locale} />
   <Hero locale={locale} />
 
-  <section id="sobre" class="about wrap" aria-labelledby="about-title" data-marco="sobre1@0 sobre2@fim">
-    <div class="painel">
+  <section id="sobre" class="about wrap parada" aria-labelledby="about-title" data-marco="sobre1@0 sobre2@fim">
+    <div class="quadro">
+    <div class="painel cartao">
     <div class="about-photo">
       <AsciiPortrait locale={locale} />
     </div>
@@ -118,6 +127,8 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
         }
       </dl>
     </div>
+    <button class="btn mais so-em-pe" type="button" data-mais={copy.more} data-menos={copy.less} aria-expanded="false"><span>{copy.more}</span></button>
+    </div>
     </div>
   </section>
 
@@ -128,13 +139,16 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
       <ol class="jobs">
       {
         jobs.map((job, i) => (
-          <li class="job" data-reveal="fade" data-marco={PARADA_DO_EMPREGO[i]}>
+          <li class="job parada" data-reveal="fade" data-marco={PARADA_DO_EMPREGO[i]}>
+            <div class="quadro">
+            <div class="cartao solto">
+            <p class="capitulo so-em-pe" aria-hidden="true">{copy.pathTitle}<span>{i + 1} {copy.of} {jobs.length + 1}</span></p>
             <div class="job-head">
               <h3>{job.company}</h3>
               <p>{job.place[locale]}</p>
             </div>
-            <ol class="roles">
-              {job.roles.map((role) => (
+            <ol class:list={['roles', { resumida: job.short }]}>
+              {job.roles.map((role, r) => (
                 <li class:list={['role', { current: !role.end }]}>
                   <span class="dot" aria-hidden="true" />
                   <p class="when">
@@ -143,7 +157,14 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
                   <h4>
                     {role.title[locale]} <span class="kind">{role.kind[locale]}</span>
                   </h4>
-                  <ul class="role-items">
+                  {r === 0 && job.short && (
+                    <ul class="role-items resumo so-em-pe">
+                      {job.short.map((item) => (
+                        <li>{item[locale]}</li>
+                      ))}
+                    </ul>
+                  )}
+                  <ul class="role-items completa">
                     {role.items.map((item) => (
                       <li>{item[locale]}</li>
                     ))}
@@ -158,13 +179,21 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
                 </li>
               ))}
             </ol>
+            {job.short && (
+              <button class="btn mais so-em-pe" type="button" data-mais={copy.moreJob} data-menos={copy.less} aria-expanded="false"><span>{copy.moreJob}</span></button>
+            )}
+            </div>
+            </div>
           </li>
         ))
       }
       </ol>
     </div>
 
-    <div class="studies" data-reveal="fade" data-marco="estudos@0.75">
+    <div class="studies parada" data-reveal="fade" data-marco="estudos@0.75">
+      <div class="quadro">
+      <div class="cartao solto">
+      <p class="capitulo so-em-pe" aria-hidden="true">{copy.pathTitle}<span>{jobs.length + 1} {copy.of} {jobs.length + 1}</span></p>
       <h3>{copy.studyTitle}</h3>
       <ul>
         {
@@ -178,21 +207,29 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
           ))
         }
       </ul>
+      </div>
+      </div>
     </div>
   </section>
 
   <section id="projetos" class="work wrap" aria-labelledby="work-title">
-    <div class="work-head" data-marco="quadra@0">
+    <div class="work-head parada" data-marco="quadra@0" data-marco-em-pe="quadra1 quadra2">
+      <div class="quadro">
+      <div class="cartao solto">
       <h2 id="work-title" class="section-title" data-reveal="title">{copy.projectsTitle}</h2>
       <p class="lede" data-reveal="fade">{copy.projectsText}</p>
+      <a class="btn so-em-pe" href={route('projects', locale)}>{copy.allProjects}</a>
+      </div>
+      </div>
     </div>
 
-    <article class="lead-project loja" data-marco={PARADA_DA_LOJA[lead.slug]}>
+    <article class="lead-project loja parada" data-marco={PARADA_DA_LOJA[lead.slug]}>
       <a class="lead-media" href={projectRoute(lead.slug, locale)} tabindex="-1" aria-hidden="true" data-reveal="clip">
         <ProjectCover project={lead} locale={locale} />
       </a>
       <div class="ficha">
-      <div class="lead-text ficha-corpo" data-reveal="fade">
+      <div class="lead-text ficha-corpo cartao" data-reveal="fade">
+        <p class="capitulo so-em-pe" aria-hidden="true">{copy.projectsTitle}<span>1 {copy.of} {featured.length}</span></p>
         <p class="meta">{kindLabel[lead.kind][locale]}, {formatMonth(lead.start, locale)}</p>
         <h3><a href={projectRoute(lead.slug, locale)}>{lead.name}</a></h3>
         <p>{lead.summary[locale]}</p>
@@ -209,13 +246,14 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
 
     <div class="cards">
       {
-        others.map((p) => (
-          <article class="project-card loja" data-reveal="fade" data-marco={PARADA_DA_LOJA[p.slug]}>
+        others.map((p, i) => (
+          <article class="project-card loja parada" data-reveal="fade" data-marco={PARADA_DA_LOJA[p.slug]}>
             <a class="card-media" href={projectRoute(p.slug, locale)} tabindex="-1" aria-hidden="true">
               <ProjectCover project={p} locale={locale} sizes="(min-width: 56rem) 40vw, 100vw" />
             </a>
             <div class="ficha">
-            <div class="ficha-corpo">
+            <div class="ficha-corpo cartao">
+            <p class="capitulo so-em-pe" aria-hidden="true">{copy.projectsTitle}<span>{i + 2} {copy.of} {featured.length}</span></p>
             <p class="meta">
               {p.live && <span class="live-dot" aria-hidden="true" />}
               {p.live ? copy.live : kindLabel[p.kind][locale]}, {formatMonth(p.start, locale)}
@@ -238,11 +276,13 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
 
   {
     books.length > 0 && (
-      <section class="reading wrap" aria-labelledby="reading-title" data-marco="banca1@0 banca2@fim">
-        <div class="painel">
+      <section class="reading wrap parada" aria-labelledby="reading-title" data-marco="banca1@0 banca2@fim">
+        <div class="quadro">
+        <div class="painel cartao">
         <h2 id="reading-title" class="section-title" data-reveal="title">{copy.booksTitle}</h2>
         <BookList books={books.filter((b) => b.status === 'reading').slice(0, 3)} locale={locale} />
         <a class="all-link" href={route('books', locale)}>{copy.allBooks}</a>
+        </div>
         </div>
       </section>
     )
@@ -546,9 +586,9 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
       margin-bottom: 0;
     }
 
-    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(1) { grid-area: 2 / 2; }
-    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(2) { grid-area: 3 / 2; }
-    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(3) { grid-area: 4 / 2; }
+    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(2) { grid-area: 2 / 2; }
+    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(3) { grid-area: 3 / 2; }
+    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(4) { grid-area: 4 / 2; }
   }
 
   .project-card .card-media {

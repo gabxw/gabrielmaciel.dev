@@ -13,6 +13,8 @@ export interface Role {
 export interface Job {
   company: string;
   place: T;
+  /** Versão curta para o celular; a lista completa abre no botão. */
+  short?: T[];
   roles: Role[];
 }
 
@@ -20,6 +22,11 @@ export const jobs: Job[] = [
   {
     company: 'Grupo Roma Brasil',
     place: { pt: 'Belo Horizonte, presencial', en: 'Belo Horizonte, on site' },
+    short: [
+      { pt: 'Hub interno em Laravel e SQL Server, usado por seis áreas da empresa.', en: 'Internal hub in Laravel and SQL Server, used by six departments.' },
+      { pt: 'IA na rotina: assistente com a API da Anthropic e consultas ao ERP.', en: 'AI in the routine: an assistant on the Anthropic API and ERP queries.' },
+      { pt: 'Automações em Python que acabaram com rotinas de dias no faturamento.', en: 'Python automations that ended billing routines that took days.' },
+    ],
     roles: [
       {
         title: { pt: 'Desenvolvedor full stack', en: 'Full stack developer' },

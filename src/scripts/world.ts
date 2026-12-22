@@ -7,6 +7,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { currentScheme } from './theme';
 import { mergulho } from './mergulho';
+import { noPalco } from './palco';
 import { recorteEm, suave } from '../viagem/roteiro';
 import landPoints from '../data/globe-points.json';
 
@@ -367,7 +368,11 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
     uniforms.uAspect.value = w / h;
     uniforms.uPixelRatio.value = renderer.getPixelRatio();
     const visibleW = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z * camera.aspect;
-    if (small()) {
+    if (noPalco()) {
+      // Celular em pé no modo imersivo: o globo inteiro na metade de cima, o texto na de baixo.
+      uniforms.uGlobeOffset.value.set(0, 1.12, 0);
+      uniforms.uGlobeScale.value = Math.min(0.72, (visibleW * 0.4) / RADIUS);
+    } else if (small()) {
       // No celular o globo cabe na largura da tela, mais para baixo, atrás do texto.
       uniforms.uGlobeOffset.value.set(0, -1.95, 0);
       uniforms.uGlobeScale.value = Math.min(0.86, (visibleW * 0.5) / RADIUS);
@@ -536,7 +541,7 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
     lastScroll = scrollY;
     if (!reduced) spinVelocity += Math.max(-1.5, Math.min(1.5, scrollDelta * 0.004));
 
-    const lift = small() ? rise.value : rise.value * 0.25;
+    const lift = noPalco() ? 0 : small() ? rise.value : rise.value * 0.25;
     uniforms.uGlobeOffset.value.set(baseOffset.x, baseOffset.y + lift * (small() ? 1.75 : 0.3), baseOffset.z);
     uniforms.uGlobeScale.value = baseScale * (1 + lift * (small() ? 0.22 : 0.08));
     globeGroup.position.copy(uniforms.uGlobeOffset.value);

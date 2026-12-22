@@ -15,6 +15,7 @@ const copy = {
     ledeShort: 'Desenvolvedor de software em Belo Horizonte, com foco em backend. Construo sistemas, APIs, integrações e automações.',
     nowShort: 'Hoje no Grupo Roma Brasil, com C#, Laravel, Python e PostgreSQL.',
     enter: 'Entrar na cidade',
+    tour: 'Fazer o passeio',
     drag: 'Arraste o globo para girar',
     touch: 'Toque no globo e arraste para girar',
     scroll: 'Role para continuar',
@@ -27,6 +28,7 @@ const copy = {
     ledeShort: 'Software developer in Belo Horizonte, Brazil, focused on backend. I build systems, APIs, integrations and automations.',
     nowShort: 'Currently at Grupo Roma Brasil, with C#, Laravel, Python and PostgreSQL.',
     enter: 'Enter the city',
+    tour: 'Take the tour',
     drag: 'Drag the globe to spin it',
     touch: 'Tap the globe and drag to spin it',
     scroll: 'Scroll to continue',
@@ -57,7 +59,7 @@ const copy = {
       <p class="lede short">{copy.ledeShort}</p>
       <p class="now short">{copy.nowShort}</p>
       <div class="cta">
-        <a class="btn btn-primary so-imersivo" href="#sobre" data-viajar>{copy.enter}</a>
+        <a class="btn btn-primary so-imersivo" href="#sobre" data-viajar><span class="longo">{copy.enter}</span><span class="so-em-pe">{copy.tour}</span></a>
         <a class="btn btn-primary btn-projetos" href={route('projects', locale)}>{t.seeProjects}</a>
         <a class="btn" href="#contato">{t.contactCta}</a>
       </div>

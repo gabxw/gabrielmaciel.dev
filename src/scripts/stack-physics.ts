@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import * as CANNON from 'cannon-es';
+import { noPalco } from './palco';
 import { currentScheme } from './theme';
 
 interface Block {
@@ -220,6 +221,13 @@ export function mountStack(stage: HTMLElement, names: string[], highlight: strin
     grabbed = null;
     canvas.classList.remove('is-grabbing');
   };
+  // No toque, só segura a página quem encostou num bloco; no resto da área a rolagem segue normal.
+  canvas.addEventListener('touchstart', (e) => {
+    const r = canvas.getBoundingClientRect(), d = e.touches[0];
+    pointer.set(((d.clientX - r.left) / r.width) * 2 - 1, -((d.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(pointer, camera);
+    if (raycaster.intersectObjects(blocks.map((b) => b.mesh), false).length) e.preventDefault();
+  }, { passive: false });
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
 
@@ -239,12 +247,14 @@ export function mountStack(stage: HTMLElement, names: string[], highlight: strin
   function layout() {
     const r = stage.getBoundingClientRect();
     renderer.setSize(r.width, r.height, false);
+    // Na tela em pé a câmera abre: blocos menores, para a pilha caber na metade livre.
+    camera.fov = noPalco() ? 37 : 30;
     camera.aspect = r.width / Math.max(r.height, 1);
     camera.updateProjectionMatrix();
     // Largura visível no chão, para as paredes ficarem dentro da tela.
     const dist = camera.position.length();
     const visibleHeight = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
-    halfWidth = Math.max(2.4, (visibleHeight * camera.aspect) / 2 - 1.2);
+    halfWidth = Math.max(2.4, (visibleHeight * camera.aspect) / 2 - (noPalco() ? 1.9 : 1.2));
     placeWalls(halfWidth, 2.2);
   }
 
@@ -274,19 +284,25 @@ export function mountStack(stage: HTMLElement, names: string[], highlight: strin
   }
 
   let dropped = false;
+  const parada = stage.closest<HTMLElement>('.parada');
+  async function solta() {
+    // No celular em pé a caixa já está na tela antes da vez dela: espera, para a queda ser vista.
+    if (dropped || !visible || (noPalco() && !parada?.classList.contains('ativa'))) return;
+    dropped = true;
+    // A textura usa a fonte do site; espera ela carregar antes de desenhar.
+    await document.fonts.load('700 40px "Bricolage Grotesque Variable"').catch(() => {});
+    layout();
+    names.forEach((n, i) => makeBlock(n, i));
+    recolor();
+    if (reduced) settleInstantly();
+    stage.classList.add('is-live');
+    start();
+  }
+  parada?.addEventListener('ativa', solta);
   new IntersectionObserver(
     async ([entry]) => {
       visible = entry.isIntersecting;
-      if (visible && !dropped) {
-        dropped = true;
-        // A textura usa a fonte do site; espera ela carregar antes de desenhar.
-        await document.fonts.load('700 40px "Bricolage Grotesque Variable"').catch(() => {});
-        layout();
-        names.forEach((n, i) => makeBlock(n, i));
-        recolor();
-        if (reduced) settleInstantly();
-        stage.classList.add('is-live');
-      }
+      await solta();
       if (visible) start();
       else running = false;
     },

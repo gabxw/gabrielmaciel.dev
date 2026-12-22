@@ -23,7 +23,8 @@ Portfólio pessoal do Gabriel Maciel. Site estático feito com Astro, three.js, 
 | Livros | `src/data/books.ts` |
 | Textos fixos de navegação e rodapé | `src/i18n/ui.ts` |
 | Textos do hero | `src/components/Hero.astro` |
-| Câmera da cidade: paradas, ângulos e versão para tela em pé | `src/cidade/rota.ts` |
+| Câmera da cidade: uma rota para o computador e outra para a tela em pé | `src/cidade/rota.ts` |
+| Celular em pé: troca de cartões, "Ver mais" e pontos de descanso | `src/scripts/palco.ts` e o bloco `max-aspect-ratio: 9/10` de `src/components/Cidade.astro` |
 | Lojas dos projetos | `src/cidade/quarteirao.ts` |
 | Quarto, avenida, obra, banca e orelhão | `src/cidade/quarto.ts`, `avenida.ts` e `fim.ts` |
 | Letreiros e etiquetas da cidade | `src/components/Cidade.astro` |
@@ -37,7 +38,9 @@ Todo texto tem versão `pt` e `en`.
 
 Cada seção diz em que parada a câmera deve estar com `data-marco="parada@posição"`: `flow1@0` é "a câmera chega em `flow1` quando o alto da seção encosta no alto da janela", `flow2@fim` é "quando o pé da seção encosta no pé da janela". As paradas ficam em `src/cidade/rota.ts`.
 
-Para um projeto novo entrar em destaque na home, ele precisa de uma loja em `quarteirao.ts`, duas paradas em `rota.ts` e uma linha em `PARADA_DA_LOJA` (`src/views/HomeView.astro`). Sem isso ele aparece na página, mas a câmera passa direto.
+Com a tela em pé (`max-aspect-ratio: 9/10`) a página é outra: a cena fica em cima e o texto, curto, num cartão preso embaixo. Cada `.parada` segura a tela por um trecho da rolagem, o cartão troca no mesmo lugar e a rolagem descansa num ponto exato por parada. A câmera usa a lista `PARADAS_EM_PE`; a posição depois do `@` não vale ali, e `data-marco-em-pe` troca as paradas quando elas precisam ser outras. O que só aparece nesse formato leva a classe `so-em-pe`, e o que some nele, `longo`.
+
+Para um projeto novo entrar em destaque na home, ele precisa de uma loja em `quarteirao.ts`, duas paradas em cada lista de `rota.ts` e uma linha em `PARADA_DA_LOJA` (`src/views/HomeView.astro`). Sem isso ele aparece na página, mas a câmera passa direto.
 
 ## Rodar
 

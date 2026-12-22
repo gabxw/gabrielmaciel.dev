@@ -399,6 +399,8 @@ export function mountAsciiPortrait(root: HTMLElement) {
 
   let resizeTimer = 0;
   new ResizeObserver(() => {
+    // Escondido (cartão fechado no celular): não há o que medir.
+    if (!root.clientWidth) return;
     clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
       sample();
