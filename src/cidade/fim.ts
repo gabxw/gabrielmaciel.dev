@@ -1,7 +1,7 @@
 // O fim da rua: a obra (ferramentas), a banca (leitura) e o orelhão no mirante (contato).
 import * as THREE from 'three';
 import { Montador, V, caixa, caixaR, cilindro, elipsoide, esfera, malhaSDF, rosca, tubo, une } from '../viagem/modelagem';
-import { VERDE, forte, letreiro, respira, type Kit, type Lugar } from './base';
+import { VERDE, ancora, forte, letreiro, respira, type Kit, type Lugar } from './base';
 
 export const OBRA = 72, BANCA = 88, ORELHAO = 100;
 const ESC = '#26332d';
@@ -114,6 +114,8 @@ function banca({ r, MAT, textos }: Kit): Lugar {
       M.poe('tinta', caixaR(6, 0.07, 1.05, 0.02), '#a67a50');
       for (let i = 0; i < 11; i++) {
         const n = 1 + Math.floor(r() * 4);
+        // Espaço do livro aberto.
+        if (i > 5 && i < 9) continue;
         for (let j = 0; j < n; j++) M.poe('fosco', caixaR(0.4, 0.06, 0.54, 0.012), r.de(CORES), [-2.6 + i * 0.52, 0.07 + j * 0.062, 0], [0, r.entre(-0.12, 0.12), 0]);
       }
     });
@@ -127,6 +129,15 @@ function banca({ r, MAT, textos }: Kit): Lugar {
     M.poe('ferro', cilindro(0.045, 0.06, 2.7, 10), ESC, [3.75, 1.35, 1.2]);
     M.poe('tinta', cilindro(0.17, 0.36, 0.4, 24, true), '#eadcb4', [3.75, 2.68, 1.2]);
     M.poe('aceso', esfera(0.12, 12, 8), forte('#ffe2ad', 6), [3.75, 2.62, 1.2]);
+  });
+  // Livro aberto no balcão: é por ele que a câmera sai da banca, no celular em pé.
+  const LIVRO = [x + 1.05, 1.32, -0.5] as const, INCLINA = -0.72;
+  M.em([...LIVRO], [INCLINA, 0, 0], 1, () => {
+    M.poe('tinta', caixaR(1.24, 0.86, 0.03, 0.02), '#8c2f2a', [0, 0, -0.05]);
+    for (const s of [-1, 1]) {
+      M.poe('fosco', caixaR(0.58, 0.8, 0.05, 0.015), '#f3ecd8', [s * 0.295, 0, -0.015], [0, -s * 0.09, 0]);
+      for (let i = 0; i < 11; i++) M.poe('fosco', caixa(0.42 - (i % 4 === 3 ? 0.16 : (i % 3) * 0.02), 0.012, 0.004), '#a79e88', [s * 0.295 - (i % 4 === 3 ? 0.08 : 0), 0.28 - i * 0.055, 0.014], [0, -s * 0.09, 0]);
+    }
   });
   M.monta(grupo, MAT);
   const n = letreiro(textos.banca, 0.46, '#eafff0', 1.8);
@@ -152,8 +163,9 @@ function banca({ r, MAT, textos }: Kit): Lugar {
   grupo.add(rato);
   return {
     grupo, x: BANCA,
+    portas: { livro: { no: ancora(grupo, [LIVRO[0], LIVRO[1] + 0.02, LIVRO[2] + 0.045], [INCLINA, 0, 0]), l: 1.14, a: 0.78, tipo: 'papel' } },
     luzes: [
-      { p: [x, 2.7, 0.2], cor: '#ffd9a0', forca: 24, alcance: 8 },
+      { p: [x - 0.6, 2.65, 0.5], cor: '#ffd9a0', forca: 14, alcance: 8 },
       { p: [x + 3.8, 2.4, 0.2], cor: '#ffe0ae', forca: 10, alcance: 6 },
     ],
     anima({ tempo }) {

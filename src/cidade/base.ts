@@ -23,7 +23,17 @@ export interface Momento {
   /** Quanto da parada já passou, de 0 a 1. */
   u: number;
 }
+/** Moldura por onde a câmera entra: o eixo z do nó aponta para quem chega. */
+export interface Porta {
+  no: THREE.Object3D;
+  l: number;
+  a: number;
+  disco?: boolean;
+  tipo: 'tela' | 'vidro' | 'papel';
+  cor?: string;
+}
 export interface Lugar {
+  portas?: Record<string, Porta>;
   grupo: THREE.Group;
   luzes: Luz[];
   /** Centro em x, para ligar e desligar pela distância. */
@@ -175,4 +185,13 @@ export function sala(M: Montador, { l, a, p, parede, lado = parede, piso, fachad
   M.poe('ferro', caixaR(l + 0.9, 0.1, 1.1, 0.03), '#2b3a34', [0, a + 0.02, 0.4]);
   if (cima > 0) M.poe('predio', caixa(l + 0.6, cima, p), fachada, [0, a + 1.2 + cima / 2, -p / 2 - 0.15]);
   if (cima > 0) M.poe('tinta', caixaR(l + 0.8, 0.22, p + 0.3, 0.04), fachada, [0, a + 1.3 + cima, -p / 2 - 0.1]);
+}
+
+/** Ponto de apoio para um portal que não coincide com nenhuma malha. */
+export function ancora(pai: THREE.Object3D, p: [number, number, number], r: [number, number, number] = [0, 0, 0]) {
+  const no = new THREE.Object3D();
+  no.position.set(...p);
+  no.rotation.set(...r);
+  pai.add(no);
+  return no;
 }

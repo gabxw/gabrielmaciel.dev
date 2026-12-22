@@ -1,11 +1,11 @@
 // Projetos: quatro lojas na mesma calçada, uma por projeto em destaque.
 import * as THREE from 'three';
-import { criaForja } from '../viagem/forja';
+import { BOCA, criaForja } from '../viagem/forja';
 import { quadroDaSimulacao } from '../viagem/roteiro';
 import { Simulacao } from '../viagem/simulacao';
 import { Montador, V, caixa, caixaR, cilindro, esfera, mistura, rosca, torno, tubo, type P3 } from '../viagem/modelagem';
 import { suave } from '../viagem/roteiro';
-import { FONTE, VERDE, forte, letreiro, monitor, placa, respira, sala, type Kit, type Lugar } from './base';
+import { FONTE, VERDE, ancora, forte, letreiro, monitor, placa, respira, sala, type Kit, type Lugar } from './base';
 
 /** Na ordem em que aparecem na página. */
 export const LOJAS: Record<string, number> = { flowforge: 22, 'm-lens': 33, 'conta-aberta': 44, zapbebidas: 55 };
@@ -31,9 +31,10 @@ async function flowforge(k: Kit, renderer: THREE.WebGLRenderer, camera: THREE.Pe
   let proximo = 0;
   return {
     grupo, x,
+    portas: { boca: { no: ancora(forja.cena, [BOCA.x - 0.06, BOCA.y, 0], [0, -Math.PI / 2, 0]), l: 2.46 * 0.4, a: 2.46 * 0.4, disco: true, tipo: 'vidro', cor: '#ff7a2c' } },
     luzes: [
       { p: [x + 3.7, 1.3, -2.2], cor: '#ff8f4a', forca: 15, alcance: 7 },
-      { p: [x - 1, 3.4, -1.4], cor: '#ffdcb4', forca: 20, alcance: 8 },
+      { p: [x - 1, 3.4, -1.4], cor: '#ffdcb4', forca: 27, alcance: 9 },
       { p: [x - 1.3, 1.6, -3.4], cor: '#5cf09a', forca: 6, alcance: 5 },
     ],
     anima({ dt, tempo }) {
@@ -108,10 +109,11 @@ function mlens({ r, MAT, telas }: Kit): Lugar {
   lente.position.y = 0.62;
   mesa.add(lente);
   grupo.add(mesa);
+  const portas = { lente: { no: ancora(lente, [0, 0.14, 0], [-Math.PI / 2, 0, 0]), l: 1.74, a: 1.74, disco: true, tipo: 'vidro' as const, cor: '#7fe3c0' } };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), um = V(1, 1, 1), p = V(0, 0, 0);
   const cru = new THREE.Color('#6f7f80'), certo = [new THREE.Color('#4ade80'), new THREE.Color('#e8f2ea'), new THREE.Color('#5fc4dc')], c = new THREE.Color();
   return {
-    grupo, x,
+    grupo, x, portas,
     luzes: [
       { p: [x - 0.5, 3.6, -1.2], cor: '#dff6ff', forca: 24, alcance: 8 },
       { p: [x + 3, 2.4, -3.6], cor: '#7fe3c0', forca: 9, alcance: 6 },
@@ -189,6 +191,26 @@ function contaAberta({ r, MAT, telas, textos }: Kit): Lugar {
     f.lineTo(1.84, 0.32); f.quadraticCurveTo(1.92, 0.62, 1.78, 0.78); f.lineTo(0.92, 0.9); f.lineTo(-1.72, 0.96); f.quadraticCurveTo(-1.88, 0.7, -1.78, 0.3);
     m.poe('tinta', chapa(f, 1.62), LATA);
     m.poe('fosco', caixa(1.5, 0.1, 1.2), '#1b211e', [0, 0.34, 0]);
+    const PRETO = '#161c19';
+    // Cabine e cofre do motor abertos: sem eles, o carro desmontado parece um bloco.
+    m.poe('fosco', caixaR(2.36, 0.03, 1.4, 0.012), '#0f1512', [-0.42, 0.94, 0], [0, 0, -0.023]);
+    m.poe('tinta', caixaR(2.2, 0.03, 1.26, 0.012), '#1d3a2d', [-0.42, 0.95, 0], [0, 0, -0.023]);
+    m.poe('fosco', caixaR(0.3, 0.2, 1.36, 0.05), '#1a2a23', [0.66, 1, 0], [0, 0, -0.2]);
+    m.poe('ferro', rosca(0.15, 0.022, 8, 28), '#0f1512', [0.42, 1.12, 0.36], [0, Math.PI / 2 - 0.35, 0]);
+    m.poe('fosco', caixaR(0.76, 0.03, 1.3, 0.012), '#0c100e', [1.32, 0.85, 0], [0, 0, -0.139]);
+    for (const z of [-0.5, 0.5]) m.poe('ferro', caixaR(0.6, 0.04, 0.07, 0.015), '#7f8d85', [1.32, 0.865, z], [0, 0, -0.139]);
+    m.poe('ferro', caixaR(0.05, 0.05, 1.1, 0.015), '#7f8d85', [1.68, 0.815, 0]);
+    // Para-choques, grade, soleiras e caixas de roda.
+    m.poe('fosco', caixaR(0.16, 0.2, 1.7, 0.06), PRETO, [1.84, 0.4, 0]);
+    m.poe('fosco', caixaR(0.14, 0.2, 1.7, 0.06), PRETO, [-1.8, 0.4, 0]);
+    m.poe('fosco', caixaR(0.05, 0.12, 0.72, 0.03), PRETO, [1.86, 0.62, 0]);
+    for (let i = 0; i < 3; i++) m.poe('ferro', caixaR(0.02, 0.012, 0.66, 0.004), '#c7d3cb', [1.888, 0.585 + i * 0.035, 0]);
+    m.poe('fosco', caixaR(0.02, 0.1, 0.36, 0.01), '#e8eee6', [1.925, 0.42, 0]);
+    for (const z of [-0.8, 0.8]) {
+      m.poe('fosco', caixaR(1.4, 0.1, 0.07, 0.03), PRETO, [0, 0.34, z]);
+      for (const dx of [-1.08, 1.1]) { m.poe('fosco', rosca(0.43, 0.04, 8, 30, Math.PI), PRETO, [dx, 0.33, z]); m.poe('fosco', cilindro(0.4, 0.4, 0.02, 30), '#0a0d0b', [dx, 0.36, z * 0.985], [Math.PI / 2, 0, 0]); }
+      m.poe('tinta', caixaR(2.7, 0.018, 0.012, 0.004), '#1c7f48', [0, 0.74, z * 1.018]);
+    }
     for (const z of [-0.6, 0.6]) { m.poe('aceso', caixaR(0.05, 0.13, 0.32, 0.02), forte('#fff4d6', 3.4), [1.86, 0.62, z * 0.95]); m.poe('aceso', caixaR(0.05, 0.16, 0.26, 0.02), forte('#ff4433', 2), [-1.8, 0.7, z * 0.98]); }
     for (const dx of [-0.75, 0.15]) for (const z of [-0.36, 0.36]) { m.poe('fosco', caixaR(0.5, 0.16, 0.5, 0.06), '#28483a', [dx, 0.98, z]); m.poe('fosco', caixaR(0.14, 0.55, 0.48, 0.06), '#28483a', [dx - 0.24, 1.22, z], [0, 0, 0.15]); }
   });
@@ -206,7 +228,7 @@ function contaAberta({ r, MAT, telas, textos }: Kit): Lugar {
     for (let i = 0; i < 4; i++) m.poe('latao', cilindro(0.045, 0.045, 0.1, 12), '#d8b060', [0, 0.32, -0.2 + i * 0.135]);
     for (let i = 0; i < 3; i++) m.poe('ferro', cilindro(0.1, 0.1, 0.05, 20), ESC, [0.31, -0.05 + (i % 2) * 0.16, -0.2 + i * 0.2], [0, 0, Math.PI / 2]);
   });
-  const porta = parte([-0.1, 0.63, 0.83], [-0.65, 0.2, 1.25], -0.35, (m) => { m.poe('tinta', caixaR(0.92, 0.56, 0.07, 0.04), LATA); m.poe('latao', caixaR(0.18, 0.04, 0.05, 0.015), CLARO, [-0.3, 0.14, 0.05]); });
+  const porta = parte([-0.1, 0.63, 0.83], [-0.65, 0.2, 1.25], -0.35, (m) => { m.poe('tinta', caixaR(0.92, 0.56, 0.07, 0.04), LATA); m.poe('latao', caixaR(0.18, 0.04, 0.05, 0.015), CLARO, [-0.3, 0.14, 0.05]); m.poe('fosco', caixaR(0.74, 0.34, 0.03, 0.03), '#1a2a23', [0, -0.02, -0.05]); m.poe('tinta', caixaR(0.12, 0.13, 0.17, 0.04), LATA, [0.42, 0.33, 0.1]); });
   const rodas = ([[-1.08, 0.8], [1.1, 0.8], [-1.08, -0.8], [1.1, -0.8]] as const).map(([dx, z], i) =>
     parte([dx, 0.33, z], [i % 2 ? 0.34 : -0.6, i === 1 ? -0.02 : 0.02, z > 0 ? (i ? 1.2 : 0.75) : -0.5], 0, (m) => {
       m.poe('fosco', rosca(0.25, 0.1, 12, 32), '#171c19'); m.poe('ferro', cilindro(0.2, 0.2, 0.1, 24), '#c7d3cb', [0, 0, 0], [Math.PI / 2, 0, 0]);
@@ -219,14 +241,16 @@ function contaAberta({ r, MAT, telas, textos }: Kit): Lugar {
     const txt = textos.custos[i] ?? '';
     const p = placa(1.12, 0.315, 340, (c, l, a) => {
       c.clearRect(0, 0, l, a);
-      c.fillStyle = '#f3fff6';
-      c.beginPath(); c.roundRect(2, 2, l - 4, a - 4, 22); c.fill();
-      c.fillStyle = '#0f7a3f';
-      c.beginPath(); c.arc(32, a / 2, 9, 0, 7); c.fill();
-      c.fillStyle = '#0c2417';
       c.font = `700 46px ${FONTE}`;
       c.textBaseline = 'middle';
-      c.fillText(txt, 56, a / 2 + 3, l - 78);
+      // A etiqueta tem o tamanho do texto, no centro da placa.
+      const larg = Math.min(l - 4, c.measureText(txt).width + 84), x0 = (l - larg) / 2;
+      c.fillStyle = '#f3fff6';
+      c.beginPath(); c.roundRect(x0, 8, larg, a - 16, (a - 16) / 2); c.fill();
+      c.fillStyle = '#0f7a3f';
+      c.beginPath(); c.arc(x0 + 32, a / 2, 9, 0, 7); c.fill();
+      c.fillStyle = '#0c2417';
+      c.fillText(txt, x0 + 54, a / 2 + 3, larg - 74);
     }, 0.95);
     p.material.transparent = true;
     const no = new THREE.Group();
@@ -239,6 +263,7 @@ function contaAberta({ r, MAT, telas, textos }: Kit): Lugar {
   let abre = 0;
   return {
     grupo, x,
+    portas: { totem: { no: ancora(cel, [0, 0, 0.012]), l: 1.38, a: 2.84, tipo: 'tela' } },
     luzes: [
       { p: [x + 0.4, 3.7, -1.3], cor: '#f0fff2', forca: 17, alcance: 9 },
       { p: [x - 3, 2.4, -0.8], cor: '#8df0b8', forca: 9, alcance: 6 },

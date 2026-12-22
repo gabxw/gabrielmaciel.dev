@@ -13,11 +13,13 @@ import { criaCenario } from './cenario';
 import { criaFim } from './fim';
 import { criaQuarteirao } from './quarteirao';
 import { criaQuarto } from './quarto';
-import { PARADAS, PARADAS_EM_PE, arruma, comTempo, indice, leMarcos, marcosPresos, tempoDaRolagem, type Marco } from './rota';
+import { Perseguidor, Regulador, niveisDeNitidez } from './ritmo';
+import { PARADAS, PARADAS_EM_PE, arruma, comTempo, indice, leMarcos, paradaEmPe, tempoDaRolagem, tempoPreso, type Marco } from './rota';
+import { Voo, recorte } from './voo';
 
 const raiz = document.documentElement;
-/** Parada em que começa a animação própria de cada lugar. */
-const CENA_DE: [string, number][] = [['conta1', 44]];
+/** O carro do Conta Aberta se desmonta quando a câmera chega nele. */
+const CARRO = { x: 44, deitado: indice('conta1'), emPe: indice('conta', PARADAS_EM_PE) };
 
 async function carregaTelas(urls: Record<string, string>) {
   const l = new THREE.TextureLoader();
@@ -67,7 +69,9 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const leve = innerWidth < 900 || matchMedia('(pointer: coarse)').matches;
-  const pintor = new Pintor(renderer);
+  // Mais nítido no celular, onde a tela é densa: a cena é pequena e o detalhe some primeiro.
+  const densidade = Math.min(devicePixelRatio, leve ? 2.4 : 1.5);
+  const pintor = new Pintor(renderer, densidade >= 2 ? 2 : 4);
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 420);
   const cena = new THREE.Scene();
   const nevoa = new THREE.FogExp2('#12302a', 0.0088);
@@ -118,18 +122,18 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   tinge(dia);
 
   /* ---- tamanho e resolução ---- */
-  let escala = Math.min(devicePixelRatio, leve ? 1.25 : 1.5);
-  const teto = escala;
-  const deitado = new Percurso(comTempo(PARADAS)), retrato = new Percurso(comTempo(PARADAS_EM_PE));
-  let percurso = deitado, rota = PARADAS, L = 0, A = 0, subida = 1;
+  const deitado = new Percurso(comTempo(PARADAS));
+  const voo = new Voo(PARADAS_EM_PE, Object.assign({}, ...lugares.map((l) => l.portas)), cena);
+  let emPe = noPalco(), L = 0, A = 0, subida = 1;
+  // O alvo tem o tamanho máximo e nunca é refeito: o que muda é a parte dele que cada quadro usa.
+  const regulador = new Regulador(niveisDeNitidez(devicePixelRatio, leve ? 2.4 : 1.5, leve ? 1.2 : 0.55));
   function ajusta() {
     const l = canvas.clientWidth || innerWidth, a = canvas.clientHeight || innerHeight;
-    const nl = Math.max(2, Math.round(l * escala)), na = Math.max(2, Math.round(a * escala));
-    percurso = noPalco() ? retrato : deitado;
-    rota = noPalco() ? PARADAS_EM_PE : PARADAS;
+    const nl = Math.max(2, Math.round(l * densidade)), na = Math.max(2, Math.round(a * densidade));
+    emPe = noPalco();
     camera.aspect = l / a;
     // Tablet em pé: o cartão ocupa menos da altura, então a cena sobe menos.
-    subida = noPalco() ? mistura(1, 0.55, suave(0.58, 0.7, camera.aspect)) : 1;
+    subida = emPe ? mistura(1, 0.55, suave(0.58, 0.7, camera.aspect)) : 1;
     if (nl === L && na === A) return;
     L = nl;
     A = na;
@@ -138,35 +142,22 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   }
   ajusta();
   addEventListener('resize', ajusta);
-  const tempos: number[] = [];
-  let folga = 0, aquecendo = 90;
-  function regula(dt: number) {
-    if (dt > 0.25 || aquecendo-- > 0) return;
-    if (tempos.push(dt) < 45) return;
-    // Mediana: um engasgo isolado do navegador não é motivo para baixar a resolução.
-    const m = tempos.sort((x, y) => x - y)[22];
-    tempos.length = 0;
-    if (m > 1 / 45 && escala > 0.55) escala = Math.max(0.55, escala * Math.max(0.75, Math.sqrt(1 / 54 / m)));
-    else if (m < 1 / 57 && escala < teto - 0.02 && ++folga > 8) { escala = Math.min(teto, escala * 1.07); folga = 0; }
-    else return;
-    ajusta();
-  }
 
   /* ---- marcos da página ---- */
   const alvos = [...document.querySelectorAll<HTMLElement>('[data-marco]')];
   let marcos: Marco[] = [];
   function mede() {
-    // Em pé, a janela é a do quadro preso (100svh): innerHeight muda quando a barra do navegador some.
-    const presa = noPalco(), janela = (presa && document.querySelector<HTMLElement>('.parada .quadro')?.offsetHeight) || innerHeight;
-    const primeira = document.querySelector('.parada');
+    const fim = document.documentElement.scrollHeight - innerHeight;
     const l = alvos.flatMap((el) => {
       if (!el.getClientRects().length) return [];
-      const b = el.getBoundingClientRect();
-      if (presa && el.classList.contains('parada')) return marcosPresos(el.dataset.marcoEmPe ?? el.dataset.marco!, b.top + scrollY, b.height, janela, el === primeira);
-      return leMarcos(el.dataset.marco!, b.top + scrollY, b.height, janela, rota);
+      const texto = el.dataset.marco!, b = el.getBoundingClientRect();
+      // Em pé, cada parada tem um ponto só de descanso; o topo e o rodapé descansam nas pontas da página.
+      if (emPe) return [{ t: paradaEmPe(texto), y: el.classList.contains('parada') ? descanso(el) : b.top + scrollY < innerHeight ? 0 : fim }];
+      return leMarcos(texto, b.top + scrollY, b.height, innerHeight);
     });
-    marcos = arruma(l, document.documentElement.scrollHeight - innerHeight);
+    marcos = arruma(l, fim);
   }
+  const ondeEsta = () => (emPe ? tempoPreso : tempoDaRolagem)(rolagem, marcos);
   mede();
   addEventListener('resize', mede);
   new ResizeObserver(mede).observe(document.body);
@@ -178,26 +169,19 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   if (matchMedia('(pointer: fine)').matches)
     addEventListener('pointermove', (e) => { rato.x = (e.clientX / innerWidth) * 2 - 1; rato.y = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
 
-  function pinta(t: number, dt: number) {
-    tempo += dt;
-    percurso.em(t, camera);
-    const k = 1 - Math.exp(-dt * 3);
-    rato.sx += (rato.x - rato.sx) * k;
-    rato.sy += (rato.y - rato.sy) * k;
-    camera.rotateY(-rato.sx * 0.028 + Math.sin(tempo * 0.27) * 0.004);
-    camera.rotateX(-rato.sy * 0.018 + Math.sin(tempo * 0.39) * 0.003);
-    if (camera.aspect >= 0.9 && camera.aspect < 1.6) camera.fov *= mistura(1.3, 1, (camera.aspect - 0.9) / 0.7);
-    camera.updateProjectionMatrix();
-    camera.projectionMatrix.elements[8] = -percurso.desvio[0];
-    camera.projectionMatrix.elements[9] = -percurso.desvio[1] * subida;
-    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    camera.updateMatrixWorld();
+  /** Balanço de mão e ponteiro do mouse, por cima da pose do trajeto. */
+  const gira = (c: THREE.Camera) => {
+    c.rotateY(-rato.sx * 0.028 + Math.sin(tempo * 0.27) * 0.004);
+    c.rotateX(-rato.sy * 0.018 + Math.sin(tempo * 0.39) * 0.003);
+  };
+  const doAlto = (c: THREE.Camera) => c.position.y > 7.6 && Math.abs(c.position.x + 44) > 6;
 
+  /** Luzes, lugares e céu para uma câmera. As luzes são poucas e vão para onde ela olha. */
+  function arma(c: THREE.PerspectiveCamera, dt: number) {
+    const alto = doAlto(c), perto = alto ? 26 : 11, longe = alto ? 44 : 19;
     // Ponto para onde a câmera olha, na altura da calçada: dele saem luzes e sombra.
-    camera.getWorldDirection(dir);
-    const alto = camera.position.y > 7.6 && Math.abs(camera.position.x + 44) > 6;
-    foco.copy(camera.position).addScaledVector(dir, alto ? 30 : 8.5);
-    const perto = alto ? 26 : 11, longe = alto ? 44 : 19;
+    c.getWorldDirection(dir);
+    foco.copy(c.position).addScaledVector(dir, alto ? 30 : emPe ? 5.5 : 8.5);
     const lista = TODAS.map((l) => ({ l, w: l.forca * (1 - suave(perto, longe, Math.hypot(l.p[0] - foco.x, (l.p[1] - foco.y) * 0.8))) })).sort((a, b) => b.w - a.w);
     focos.forEach((f, i) => {
       const { l, w } = lista[i];
@@ -206,43 +190,125 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
       f.distance = l.alcance;
       f.intensity = w * mistura(1, 0.35, dia);
     });
+    for (const l of lugares) l.grupo.visible = alto || Math.abs(l.x - c.position.x) < 34;
+    cenario.anima(tempo, dt, c, cenario.fioEm(foco.x));
+  }
 
+  /** Faz andar o que está perto de alguma das câmeras e refaz a sombra quando precisa. */
+  function mexe(t: number, dt: number, cameras: THREE.Camera[], centro: number) {
     let mexeu = false;
+    const passo = t - (emPe ? CARRO.emPe : CARRO.deitado);
     for (const l of lugares) {
-      const d = Math.abs(l.x - camera.position.x);
-      l.grupo.visible = alto || d < 34;
-      if (!l.anima || !(alto ? d < 48 : d < 15)) continue;
-      const cenaDe = CENA_DE.find(([, x]) => x === l.x), passo = cenaDe ? t - indice(cenaDe[0], rota) : 0;
+      if (!l.anima || !cameras.some((c) => Math.abs(l.x - c.position.x) < (doAlto(c) ? 48 : 15))) continue;
       // Em pé a rolagem descansa num ponto só, então a cena acontece inteira assim que a câmera chega.
-      const u = percurso === retrato ? +(passo > -0.1 && passo < 1.2) : limita(passo, 0, 2);
-      l.anima({ dt, tempo, u: cenaDe ? u : 0 });
+      l.anima({ dt, tempo, u: l.x !== CARRO.x ? 0 : emPe ? +(Math.abs(passo) < 0.35) : limita(passo, 0, 2) });
       mexeu = true;
     }
-    cenario.anima(tempo, dt, camera, cenario.fioEm(foco.x));
-
     // A sombra anda em passos, para não tremer, e só é refeita quando precisa.
-    const cx = Math.round(foco.x / 3) * 3, cz = 0;
-    const agora = `${cx}`;
-    if (agora !== celula || (mexeu && ++piscar % (leve ? 6 : 3) === 0)) {
-      celula = agora;
-      astro.target.position.set(cx, 4, cz);
-      astro.position.set(cx + mistura(16, -17, dia), mistura(40, 46, dia), 38);
-      astro.target.updateMatrixWorld();
-      astro.updateMatrixWorld();
-      renderer.shadowMap.needsUpdate = true;
-    }
+    const cx = Math.round(centro / 3) * 3;
+    if (`${cx}` === celula && !(mexeu && ++piscar % (leve ? 6 : 3) === 0)) return;
+    celula = `${cx}`;
+    astro.target.position.set(cx, 4, 0);
+    astro.position.set(cx + mistura(16, -17, dia), mistura(40, 46, dia), 38);
+    astro.target.updateMatrixWorld();
+    astro.updateMatrixWorld();
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  function pinta(t: number, dt: number) {
+    tempo += dt;
+    const k = 1 - Math.exp(-dt * 3);
+    rato.sx += (rato.x - rato.sx) * k;
+    rato.sy += (rato.y - rato.sy) * k;
     pintor.u.tempo.value = tempo;
+    if (emPe) return pintaEmPe(t, dt);
+    deitado.em(t, camera);
+    camera.near = 0.1;
+    gira(camera);
+    if (camera.aspect >= 0.9 && camera.aspect < 1.6) camera.fov *= mistura(1.3, 1, (camera.aspect - 0.9) / 0.7);
+    camera.updateProjectionMatrix();
+    camera.projectionMatrix.elements[8] = -deitado.desvio[0];
+    camera.projectionMatrix.elements[9] = -deitado.desvio[1];
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.updateMatrixWorld();
+    arma(camera, dt);
+    mexe(t, dt, [camera], foco.x);
+    pintor.u.rastro.value.set(0, 0, 0);
+    pintor.fracao = regulador.escala / densidade;
+    pintor.pinta(cena, camera);
+  }
+
+  /* ---- celular em pé: voo entre paradas, com portais ---- */
+  // Malhas e texturas só vão para a placa de vídeo quando aparecem. Um desenho minúsculo de cada parada,
+  // com a câmera descansando, tira esse engasgo do meio do voo.
+  const previa = new THREE.WebGLRenderTarget(8, 8, { type: THREE.HalfFloatType }), olho = new THREE.PerspectiveCamera(110, 1, 0.1, 420);
+  const fila = PARADAS_EM_PE.map((_, i) => i).slice(2);
+  let pausa = 0;
+  function aquece() {
+    if (!fila.length || ++pausa < 8) return;
+    pausa = 0;
+    const c = PARADAS_EM_PE[fila.shift()!];
+    olho.position.set(...c.p);
+    olho.lookAt(...c.olhar);
+    olho.updateMatrixWorld();
+    lugares.forEach((l) => (l.grupo.visible = Math.abs(l.x - olho.position.x) < 20));
+    renderer.setRenderTarget(previa);
+    renderer.render(cena, olho);
+  }
+  const antesVP = new THREE.Matrix4(), ponto = new THREE.Vector3(), rastro = pintor.u.rastro.value as THREE.Vector3;
+  let ladoAntes = -1;
+  /** Quanto a imagem andou desde o quadro anterior, no plano do assunto: vira borrão de movimento. */
+  function medeRastro() {
+    if (voo.lado === ladoAntes) {
+      camera.getWorldDirection(dir);
+      const D = 7 + Math.max(0, camera.position.y - 6) * 1.2;
+      ponto.copy(camera.position).addScaledVector(dir, D);
+      const e = antesVP.elements, antes = Math.max(0.5, e[3] * ponto.x + e[7] * ponto.y + e[11] * ponto.z + e[15]);
+      const p = camera.projectionMatrix.elements, x = -p[8], y = -p[9];
+      ponto.applyMatrix4(antesVP);
+      const corta = (v: number, m: number) => Math.max(-m, Math.min(m, v * 0.55));
+      rastro.set(corta((ponto.x - x) / 2, 0.05), corta((ponto.y - y) / 2, 0.05), corta(1 - D / antes, 0.16));
+      if (rastro.lengthSq() < 2e-6) rastro.set(0, 0, 0);
+    }
+    ladoAntes = voo.lado;
+    antesVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  }
+  function pintaEmPe(t: number, dt: number) {
+    voo.em(t, tempo, camera, subida, gira);
+    medeRastro();
+    const f = t - Math.floor(t), correndo = suave(0.03, 0.2, Math.min(f, 1 - f)), cheia = regulador.escala / densidade;
+    // Correndo ninguém vê pixel, e nos portais a cidade é desenhada duas vezes.
+    pintor.fracao = mistura(cheia, Math.min(cheia, Math.max(1.2 / densidade, cheia * 0.7)), correndo);
+    const { malha, virtual } = voo;
+    mexe(t, dt, malha ? [camera, virtual] : [camera], malha ? (camera.position.x + virtual.position.x) / 2 : camera.position.x);
+    if (malha) {
+      const alvo = pintor.portal, k = pintor.fracaoPortal, so = recorte(camera, malha, Math.round(alvo.width * k), Math.round(alvo.height * k));
+      if (so) {
+        malha.visible = false;
+        arma(virtual, 0);
+        pintor.pintaPortal(cena, virtual, so);
+        malha.visible = true;
+        const u = malha.material.uniforms;
+        u.tDest.value = alvo.texture;
+        u.usa.value = k;
+        u.res.value.set(Math.round(L * pintor.fracao), Math.round(A * pintor.fracao));
+      } else malha.visible = false;
+    }
+    arma(camera, dt);
     pintor.pinta(cena, camera);
   }
 
   /* ---- aquece os shaders antes de aparecer ---- */
   lugares.forEach((l) => (l.grupo.visible = true));
-  percurso.em(1, camera);
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
+  if (emPe) voo.em(1, 0, camera, subida, gira);
+  else {
+    deitado.em(1, camera);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
   renderer.setRenderTarget(pintor.cena);
   await renderer.compileAsync(cena, camera);
-  for (const t of [indice('conta2', rota), indice('sobre1', rota), 1]) {
+  for (const t of emPe ? [CARRO.emPe, 2.3, 2, 1] : [indice('conta2'), indice('sobre1'), 1]) {
     pinta(t, 0);
     await respira();
   }
@@ -303,16 +369,50 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
   // Lida no evento: ler scrollY a cada quadro obriga o navegador a refazer o layout.
   let rolagem = scrollY;
   addEventListener('scroll', () => (rolagem = scrollY), { passive: true });
-  let S = tempoDaRolagem(rolagem, marcos), antes = 0, rodando = false;
+  let S = ondeEsta(), antes = 0, rodando = false;
+  const perseguidor = new Perseguidor(S);
+  // Salto grande (menu, âncora, tecla End): a imagem escurece e volta já no lugar.
+  let corte = 0, semVoo = false;
+  addEventListener('palco:direto', () => (semVoo = true));
+  const corFundo = () => {
+    const c = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [8, 18, 14];
+    pintor.u.corVeu.value.set(c[0] / 255, c[1] / 255, c[2] / 255);
+  };
+  function voa(dt: number) {
+    if (semVoo) {
+      // A rolagem deste salto já aconteceu, mas o evento dela pode chegar depois.
+      rolagem = scrollY;
+      perseguidor.salta((S = ondeEsta()));
+      semVoo = false;
+    }
+    const meta = ondeEsta(), falta = Math.abs(meta - S);
+    if (corte > 0 || falta > 2.2) {
+      if (!corte) corFundo();
+      corte += dt / 0.5;
+      if (corte > 0.4) perseguidor.salta(meta);
+      if (corte >= 1) corte = 0;
+      pintor.u.veu.value = suave(0, 0.4, corte) * (1 - suave(0.45, 1, corte));
+      S = perseguidor.x;
+    } else S = perseguidor.anda(meta, dt, 0.66 / Math.max(1, falta));
+    // O texto sai quando a câmera parte e volta quando ela está chegando.
+    raiz.classList.toggle('voando', (corte > 0 && corte < 0.6) || Math.abs(S - Math.round(meta)) > 0.1);
+  }
   // Virou o aparelho: a outra rota tem outra contagem, então a câmera vai direto.
-  EM_PE.addEventListener('change', () => { ajusta(); mede(); S = tempoDaRolagem(rolagem, marcos); });
+  EM_PE.addEventListener('change', () => {
+    ajusta();
+    mede();
+    perseguidor.salta((S = ondeEsta()));
+    pintor.u.veu.value = corte = 0;
+    raiz.classList.remove('voando');
+  });
   if (direto) chega();
+  let aquecendo = 90;
   function quadro(agora: number) {
     if (!rodando) return;
     const dt = Math.min(0.1, (agora - antes) / 1000);
     antes = agora;
     if (ate) {
-      ate.t = Math.min(1, ate.t + dt / 3.6);
+      ate.t = Math.min(1, ate.t + dt / (emPe ? 2 : 3.6));
       scrollTo({ top: mistura(ate.de, ate.para, suave(0, 1, ate.t)), behavior: 'instant' });
       if (ate.t >= 1) {
         // Como numa âncora comum: o teclado e o leitor de tela continuam daqui.
@@ -327,12 +427,18 @@ export async function montarCidade(canvas: HTMLCanvasElement, urls: Record<strin
       tinge(dia);
       celula = '';
     }
-    const meta = tempoDaRolagem(rolagem, marcos);
-    // Salto grande (âncora, tecla End): vai direto, sem atravessar a cidade correndo.
-    S = Math.abs(meta - S) > 5 ? meta : S + (meta - S) * (1 - Math.exp(-dt * 5.5));
+    if (emPe) voa(dt);
+    else {
+      const meta = ondeEsta();
+      // Salto grande (âncora, tecla End): vai direto, sem atravessar a cidade correndo.
+      S = Math.abs(meta - S) > 5 ? meta : S + (meta - S) * (1 - Math.exp(-dt * 5.5));
+    }
     if (abertura < 1) abertura = abre(dt, rolagem > 60);
     if (dentro || mergulho.m > 0.05) {
-      if (dentro) regula(dt);
+      // Em voo a cena é desenhada de outro jeito: só mede parado.
+      const parada = !(emPe && S % 1) && abertura >= 1;
+      if (dentro && aquecendo-- < 0 && parada && !(emPe && fila.length)) regulador.mede(dt);
+      if (emPe && parada) aquece();
       pinta(abertura < 1 ? mistura(0, S, abertura) : S, dt);
     }
     requestAnimationFrame(quadro);

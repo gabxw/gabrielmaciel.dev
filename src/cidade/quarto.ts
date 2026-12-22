@@ -1,7 +1,7 @@
 // Sobre: o quarto onde tudo começa. O computador é a ponta do fio verde.
 import * as THREE from 'three';
 import { Montador, caixa, caixaR, cilindro, esfera, rosca, torno, tubo } from '../viagem/modelagem';
-import { FONTE, VERDE, forte, letreiro, placa, type Kit, type Lugar } from './base';
+import { ancora, FONTE, VERDE, forte, letreiro, placa, type Kit, type Lugar } from './base';
 
 export const QUARTO = { x: -44, y: 9 };
 
@@ -163,6 +163,7 @@ export function criaQuarto({ r, MAT }: Kit): Lugar {
   return {
     grupo,
     x: QUARTO.x,
+    portas: { monitor: { no: ancora(codigo, [0, 0, 0.012]), l: 1.47, a: 0.84, tipo: 'tela' } },
     luzes: [
       { p: [QUARTO.x - 1.1, QUARTO.y + 2.1, -4.6], cor: '#ffcf94', forca: 13, alcance: 7 },
       { p: [QUARTO.x - 0.3, QUARTO.y + 1.9, -4.5], cor: '#6ef0a6', forca: 7, alcance: 6 },

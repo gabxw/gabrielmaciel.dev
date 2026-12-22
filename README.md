@@ -24,7 +24,9 @@ Portfólio pessoal do Gabriel Maciel. Site estático feito com Astro, three.js, 
 | Textos fixos de navegação e rodapé | `src/i18n/ui.ts` |
 | Textos do hero | `src/components/Hero.astro` |
 | Câmera da cidade: uma rota para o computador e outra para a tela em pé | `src/cidade/rota.ts` |
-| Celular em pé: troca de cartões, "Ver mais" e pontos de descanso | `src/scripts/palco.ts` e o bloco `max-aspect-ratio: 9/10` de `src/components/Cidade.astro` |
+| Celular em pé: troca de textos, "Ver mais" e pontos de descanso | `src/scripts/palco.ts` e o bloco `max-aspect-ratio: 9/10` de `src/components/Cidade.astro` |
+| Voo entre dois lugares com a tela em pé (a câmera entra numa tela e sai no lugar seguinte) | `src/cidade/voo.ts` |
+| Tempo do voo e nitidez conforme o aparelho | `src/cidade/ritmo.ts` |
 | Lojas dos projetos | `src/cidade/quarteirao.ts` |
 | Quarto, avenida, obra, banca e orelhão | `src/cidade/quarto.ts`, `avenida.ts` e `fim.ts` |
 | Letreiros e etiquetas da cidade | `src/components/Cidade.astro` |
@@ -38,9 +40,9 @@ Todo texto tem versão `pt` e `en`.
 
 Cada seção diz em que parada a câmera deve estar com `data-marco="parada@posição"`: `flow1@0` é "a câmera chega em `flow1` quando o alto da seção encosta no alto da janela", `flow2@fim` é "quando o pé da seção encosta no pé da janela". As paradas ficam em `src/cidade/rota.ts`.
 
-Com a tela em pé (`max-aspect-ratio: 9/10`) a página é outra: a cena fica em cima e o texto, curto, num cartão preso embaixo. Cada `.parada` segura a tela por um trecho da rolagem, o cartão troca no mesmo lugar e a rolagem descansa num ponto exato por parada. A câmera usa a lista `PARADAS_EM_PE`; a posição depois do `@` não vale ali, e `data-marco-em-pe` troca as paradas quando elas precisam ser outras. O que só aparece nesse formato leva a classe `so-em-pe`, e o que some nele, `longo`.
+Com a tela em pé (`max-aspect-ratio: 9/10`) a página é outra: a cena ocupa a tela inteira e o texto, curto, fica embaixo, sobre um degradê. A rolagem descansa num ponto exato por `.parada` e só escolhe o lugar; quem leva a câmera é o relógio, num voo de cerca de 1,3 s. As cenas ficam em `PARADAS_EM_PE`, e a posição depois do `@` não vale ali. Quando a cena tem `porta`, a câmera atravessa um objeto do lugar atual (o monitor do quarto, a lente, a boca da forja) que já mostra o lugar seguinte. Durante o voo o `<html>` leva a classe `voando`, que esconde o texto. O que só aparece nesse formato leva a classe `so-em-pe`, e o que some nele, `longo`.
 
-Para um projeto novo entrar em destaque na home, ele precisa de uma loja em `quarteirao.ts`, duas paradas em cada lista de `rota.ts` e uma linha em `PARADA_DA_LOJA` (`src/views/HomeView.astro`). Sem isso ele aparece na página, mas a câmera passa direto.
+Para um projeto novo entrar em destaque na home, ele precisa de uma loja em `quarteirao.ts`, duas paradas em `PARADAS` e uma cena em `PARADAS_EM_PE` (`rota.ts`), e uma linha em `PARADA_DA_LOJA` (`src/views/HomeView.astro`). Sem isso ele aparece na página, mas a câmera passa direto.
 
 ## Rodar
 
@@ -73,5 +75,5 @@ O certificado HTTPS é emitido pelo próprio GitHub depois que o DNS propaga.
 - As cenas 3D carregam depois do conteúdo e param quando saem da tela ou a aba fica oculta.
 - A home imersiva só liga com WebGL2, movimento liberado, sem economia de dados e com mais de 2 núcleos (classe `imersivo` no `<html>`). Nos outros casos, ou se a cidade falhar ao carregar, a home aparece no formato simples, com as imagens dos projetos.
 - Com "reduzir movimento" ligado no sistema, não há animação de entrada nem eventos automáticos, e a oficina do FlowForge vira uma vista parada com os mesmos controles.
-- A cidade e a oficina baixam a própria resolução se o aparelho não acompanhar.
+- A cidade e a oficina baixam a própria resolução se o aparelho não acompanhar. Na cidade isso só acontece quando baixar ajuda: se o gargalo é o processador, a imagem continua nítida.
 - O botão de pausa no registro da oficina para todo o movimento automático dela.

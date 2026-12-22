@@ -244,12 +244,31 @@ export function mountStack(stage: HTMLElement, names: string[], highlight: strin
     });
   }
 
+  /** Topo do título em relação ao quadro, sem contar a animação de entrada. */
+  function topoDoTitulo() {
+    let e: HTMLElement | null = stage.parentElement!.querySelector('h2'), y = 0;
+    for (; e && e !== stage.offsetParent; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
+    return y;
+  }
+
   function layout() {
     const r = stage.getBoundingClientRect();
     renderer.setSize(r.width, r.height, false);
-    // Na tela em pé a câmera abre: blocos menores, para a pilha caber na metade livre.
-    camera.fov = noPalco() ? 37 : 30;
     camera.aspect = r.width / Math.max(r.height, 1);
+    camera.fov = 30;
+    camera.clearViewOffset();
+    camera.lookAt(0, noPalco() ? 2.7 : 0.6, 0);
+    if (noPalco()) {
+      // Tela em pé: a câmera abre para a pilha caber na metade livre, e mais ainda se sobrar pouco.
+      const livre = topoDoTitulo() - stage.offsetTop;
+      const unidades = Math.max(11.1, (8 * r.height) / Math.max(livre, 1));
+      camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(unidades / 2 / camera.position.length()));
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      // A frente do chão nunca passa do título.
+      const chao = ((1 - new THREE.Vector3(0, 0, 2.2).project(camera).y) / 2) * r.height;
+      if (chao > livre - 10) camera.setViewOffset(r.width, r.height, 0, chao - livre + 10, r.width, r.height);
+    }
     camera.updateProjectionMatrix();
     // Largura visível no chão, para as paredes ficarem dentro da tela.
     const dist = camera.position.length();

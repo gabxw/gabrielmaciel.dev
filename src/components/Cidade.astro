@@ -450,7 +450,7 @@ const textos: TextosCidade = {
        Mesma condição de src/scripts/palco.ts, que marca a parada da vez com ".ativa". */
     @media (max-aspect-ratio: 9/10) {
       --fundo-painel: color-mix(in oklab, var(--bg) 94%, transparent);
-      --margem: 0.75rem;
+      --margem: 1.25rem;
       /* Quando a barra do navegador some, a tela cresce: o cartão desce junto, sem mexer no layout. */
       --barra: calc(100dvh - 100svh);
       scroll-snap-type: y mandatory;
@@ -536,7 +536,9 @@ const textos: TextosCidade = {
         pointer-events: none;
       }
       .parada {
-        --passo: 0.7;
+        /* Curto para um gesto fraco bastar, comprido para um arrasto longo não pular parada.
+           Quem dá o tempo do voo é o relógio (montar.ts), não esta distância. */
+        --passo: 0.6;
         position: relative;
         display: block;
         width: 100%;
@@ -560,9 +562,11 @@ const textos: TextosCidade = {
         width: 1px;
         height: 100svh;
         scroll-snap-align: start;
+        scroll-snap-stop: always;
       }
+      /* Começa por cima do topo da página, que some quando a câmera parte. */
       .parada.about {
-        margin-top: 0;
+        margin-top: -56svh;
         scroll-margin-top: -2svh;
       }
       .parada.about::after {
@@ -570,11 +574,15 @@ const textos: TextosCidade = {
       }
       /* Curta, para um gesto comum bastar entre o contato e o rodapé. */
       .parada.contact {
-        --passo: 0.5;
+        --passo: 0.4;
       }
-      .job + .job,
-      .studies {
-        --passo: 0.66;
+      .hero {
+        transition: opacity 0.35s;
+      }
+      &:is(.voando, .em-parada) .hero {
+        opacity: 0;
+        pointer-events: none;
+        transition-duration: 0.2s;
       }
       :is(.quadro, .ficha) {
         position: sticky;
@@ -583,29 +591,48 @@ const textos: TextosCidade = {
         flex-direction: column;
         justify-content: flex-end;
         height: 100svh;
-        padding: 0 var(--margem) calc(var(--margem) + env(safe-area-inset-bottom));
+        padding: 0;
         pointer-events: none;
       }
+      /* Sem caixa: o texto pousa num degradê que sai da própria cena. */
       .parada .cartao {
+        --lado: max(var(--margem), (100% - 44rem) / 2);
         display: block;
-        width: min(100%, 34rem);
-        max-height: calc(100svh - 6rem);
-        margin: 0 auto;
-        padding: 1rem 1.1rem 1.1rem;
-        border: 1px solid var(--line);
-        border-radius: 22px;
-        background: var(--fundo-painel);
-        overflow-y: auto;
+        width: 100%;
+        max-height: calc(100svh - 5rem);
+        padding: 6.5rem var(--lado) calc(1.1rem + env(safe-area-inset-bottom));
+        border: 0;
+        border-radius: 0;
+        background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--bg) 62%, transparent) 3.6rem, color-mix(in oklab, var(--bg) 88%, transparent) 6.6rem, color-mix(in oklab, var(--bg) 96%, transparent));
+        /* Continua o degradê para baixo quando o dedo puxa o texto. */
+        box-shadow: 0 10rem 0 color-mix(in oklab, var(--bg) 96%, transparent);
         opacity: 0;
-        translate: 0 0.9rem;
-        transition: opacity 0.2s, translate 0.2s var(--ease-out);
-      }
-      .parada.ativa .cartao {
-        opacity: 1;
         translate: 0 var(--barra);
-        pointer-events: auto;
-        transition: opacity 0.34s 0.12s, translate 0.45s 0.12s var(--ease-out);
+        transition: opacity 0.2s;
       }
+      .parada .cartao > * {
+        opacity: 0;
+        translate: 0 1.5rem;
+        transition: opacity 0.16s, translate 0s 0.2s;
+      }
+      /* ".voando" é a câmera entre duas paradas (montar.ts): a cena fica sozinha na tela. */
+      &:not(.voando) .parada.ativa .cartao {
+        opacity: 1;
+        transition: opacity 0.5s;
+      }
+      &:not(.voando) .parada.ativa .cartao > * {
+        opacity: 1;
+        translate: 0;
+        pointer-events: auto;
+        transition: opacity 0.45s calc(var(--n, 0) * 70ms), translate 0.75s calc(var(--n, 0) * 70ms) var(--ease-out);
+      }
+      .cartao > :nth-child(2) { --n: 1; }
+      .cartao > :nth-child(3) { --n: 2; }
+      .cartao > :nth-child(4) { --n: 3; }
+      .cartao > :nth-child(5) { --n: 4; }
+      .cartao > :nth-child(n + 6) { --n: 5; }
+      /* Quem chega pelo teclado não espera a sequência. */
+      .cartao:focus-within > * { --n: 0; }
       .parada [data-reveal]:not(.cartao),
       .parada[data-reveal] {
         opacity: 1 !important;
@@ -616,9 +643,9 @@ const textos: TextosCidade = {
         display: flex;
         justify-content: space-between;
         max-width: none !important;
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.35rem;
         color: var(--signal-text) !important;
-        font-size: 0.8125rem !important;
+        font-size: 0.875rem !important;
         font-weight: 600;
         line-height: 1.4 !important;
       }
@@ -630,10 +657,10 @@ const textos: TextosCidade = {
       .parada :is(h2, h3) {
         margin: 0 !important;
         padding: 0 !important;
-        font-size: 1.75rem !important;
-        font-stretch: 80%;
-        letter-spacing: -0.02em;
-        line-height: 1.05;
+        font-size: min(3.25rem, 13vw) !important;
+        font-stretch: 75%;
+        letter-spacing: -0.025em;
+        line-height: 0.95;
       }
       .parada .btn {
         min-height: 2.75rem;
@@ -666,8 +693,12 @@ const textos: TextosCidade = {
       .mais {
         margin-top: 0.9rem;
       }
-      .cartao.aberto {
-        overflow-x: hidden;
+      .parada .cartao.aberto {
+        padding-top: 1.5rem;
+        border-radius: 26px 26px 0 0;
+        background: color-mix(in oklab, var(--bg) 97%, transparent);
+        overflow: hidden auto;
+        pointer-events: auto;
         overscroll-behavior: contain;
       }
       .cartao.aberto .mais {
@@ -782,8 +813,8 @@ const textos: TextosCidade = {
         display: none !important;
       }
       .parada.work-head h2 {
-        font-size: 2.6rem !important;
-        font-stretch: 75%;
+        font-size: min(5rem, 21vw) !important;
+        line-height: 0.86;
       }
       .parada .lede {
         max-width: none;
@@ -791,25 +822,26 @@ const textos: TextosCidade = {
         font-size: 1rem;
         line-height: 1.45;
       }
-      /* Nome à esquerda e data à direita, na mesma linha. */
+      /* A data vai para a linha do botão: em cima fica só o nome. */
       .parada .ficha-corpo {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: baseline;
-        column-gap: 0.75rem;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        column-gap: 1rem;
       }
       .ficha-corpo > * {
         grid-column: 1 / -1;
       }
-      .ficha-corpo > h3 {
-        grid-area: 2 / 1;
+      .ficha-corpo > .btn {
+        grid-area: 6 / 1;
       }
       .ficha-corpo > .meta {
-        grid-area: 2 / 2;
-        font-size: 0.8125rem;
+        grid-area: 6 / 2;
+        margin-top: 0.9rem;
+        font-size: 0.875rem;
       }
       .ficha-corpo > p:not(.meta, .capitulo) {
-        margin-top: 0.45rem;
+        margin-top: 0.6rem;
         color: var(--ink) !important;
         font-size: 1rem !important;
         line-height: 1.45;
@@ -823,9 +855,6 @@ const textos: TextosCidade = {
       }
 
       /* Ferramentas: os blocos caem na metade livre, com a instrução logo abaixo */
-      .stack {
-        --passo: 0.78;
-      }
       .pit {
         position: absolute;
         top: 4.6rem;
@@ -838,7 +867,7 @@ const textos: TextosCidade = {
         opacity: 0;
         transition: opacity 0.3s;
       }
-      .ativa .pit {
+      &:not(.voando) .ativa .pit {
         opacity: 1;
         pointer-events: auto;
       }
@@ -957,8 +986,10 @@ const textos: TextosCidade = {
       .contact .btn svg {
         display: none;
       }
-      .contact h2 {
+      .parada.contact h2 {
         max-width: none;
+        font-size: min(2.5rem, 10vw) !important;
+        line-height: 1;
       }
       .site-footer {
         position: relative;
@@ -969,8 +1000,11 @@ const textos: TextosCidade = {
 
       /* Tablet em pé: tudo maior, para o cartão não virar um bilhete no meio da calçada. */
       @media (min-width: 40rem) {
-        --margem: 2.5rem;
+        --margem: 1.75rem;
 
+        .parada .cartao {
+          padding-bottom: 2.5rem;
+        }
         .hero-title {
           font-size: 7.5rem;
         }
@@ -981,19 +1015,17 @@ const textos: TextosCidade = {
         .hero-foot {
           margin-top: -2.5rem;
         }
-        .parada .cartao {
-          width: min(100%, 46rem);
-          padding: 1.75rem 2rem 2rem;
-          border-radius: 28px;
-        }
         .capitulo {
           font-size: 0.9375rem !important;
         }
         .parada :is(h2, h3) {
-          font-size: 2.5rem !important;
+          font-size: 4.5rem !important;
         }
         .parada.work-head h2 {
-          font-size: 3.75rem !important;
+          font-size: 7rem !important;
+        }
+        .parada.contact h2 {
+          font-size: 3.5rem !important;
         }
         .parada :is(.role-items, .prose, .lede, .groups),
         .ficha-corpo > p:not(.meta, .capitulo) {
@@ -1027,13 +1059,17 @@ const textos: TextosCidade = {
           display: none;
         }
         .parada .cartao {
-          padding: 0.8rem 1rem 0.9rem;
+          padding: 4.5rem var(--lado) 0.8rem;
+          background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--bg) 62%, transparent) 2.4rem, color-mix(in oklab, var(--bg) 88%, transparent) 4.6rem, color-mix(in oklab, var(--bg) 96%, transparent));
         }
         .parada :is(h2, h3) {
-          font-size: 1.55rem !important;
+          font-size: 2.35rem !important;
         }
         .parada.work-head h2 {
-          font-size: 2.1rem !important;
+          font-size: 3.4rem !important;
+        }
+        .parada.contact h2 {
+          font-size: 1.9rem !important;
         }
         .capitulo {
           margin-bottom: 0.25rem;
@@ -1056,9 +1092,6 @@ const textos: TextosCidade = {
         .cta .btn {
           padding-inline: 0.8rem;
           font-size: 0.9375rem;
-        }
-        .ficha-corpo > .meta {
-          grid-area: 3 / 1 / auto / -1;
         }
         section.reading .store {
           padding-inline: 0.75rem;

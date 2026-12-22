@@ -31,7 +31,7 @@ export function ligaPalco() {
     if (noPalco()) {
       const y = scrollY, h = innerHeight;
       // A primeira chega rolando, logo depois do topo; a última sai quando o rodapé sobe.
-      let i = topos.findLastIndex((t, n) => t <= y + (n ? 1 : h * 0.3));
+      let i = topos.findLastIndex((t, n) => t <= y + (n ? 1 : h * 0.2));
       if (i === paradas.length - 1 && y > fim + h * 0.22) i = -1;
       nova = paradas[i] ?? null;
     }
@@ -41,6 +41,7 @@ export function ligaPalco() {
       atual.querySelectorAll<HTMLElement>('.cartao').forEach(fecha);
     }
     atual = nova;
+    document.documentElement.classList.toggle('em-parada', !!nova);
     if (nova) {
       nova.classList.add('ativa');
       nova.dispatchEvent(new CustomEvent('ativa'));
@@ -60,8 +61,12 @@ export function ligaPalco() {
   // Teclado: o foco traz a parada dele para a tela.
   document.addEventListener('focusin', (e) => {
     if (!noPalco()) return;
+    if ((e.target as HTMLElement).closest('.hero') && scrollY > innerHeight * 0.1) return scrollTo({ top: 0, behavior: 'instant' });
     const p = (e.target as HTMLElement).closest<HTMLElement>('.parada');
-    if (p && p !== atual) scrollTo({ top: descanso(p), behavior: 'instant' });
+    if (!p || p === atual) return;
+    // Quem navega por teclado precisa ver o foco já: a câmera vai direto, sem o voo.
+    scrollTo({ top: descanso(p), behavior: 'instant' });
+    dispatchEvent(new Event('palco:direto'));
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-mais]').forEach((b) => {

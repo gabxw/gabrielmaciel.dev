@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PARADAS, PARADAS_EM_PE, arruma, indice, leMarcos, marcosPresos, tempoDaRolagem } from '../src/cidade/rota.ts';
+import { PARADAS, PARADAS_EM_PE, arruma, indice, leMarcos, paradaEmPe, tempoDaRolagem, tempoPreso } from '../src/cidade/rota.ts';
 
 test('marco no alto e no pé do elemento', () => {
   assert.deepEqual(leMarcos('flow1@0 flow2@fim', 1000, 2000, 800), [{ t: indice('flow1'), y: 1000 }, { t: indice('flow2'), y: 2200 }]);
@@ -30,26 +30,27 @@ test('as paradas têm nome único nas duas rotas, e a abertura usa as mesmas dua
   }
 });
 
-test('em pé, a câmera segue o mesmo caminho e olha para o mesmo lugar', () => {
-  for (const p of PARADAS_EM_PE) {
-    const par = PARADAS.find((q) => q.nome === p.nome);
-    if (par) assert.ok(Math.abs(par.olhar[0] - p.olhar[0]) < 5, p.nome);
-    assert.ok((p.desvio?.[1] ?? 0) > 0, `${p.nome} deixa a metade de baixo para o texto`);
-  }
+test('em pé, toda parada da página tem a sua cena, e o assunto fica acima do texto', () => {
+  for (const [marcos, nome] of [['roma1@0.9 roma2@fim', 'roma'], ['estudos@0.75', 'estudos'], ['quadra@0', 'quadra'], ['ceu@fim', 'ceu']])
+    assert.equal(PARADAS_EM_PE[paradaEmPe(marcos)].nome, nome);
+  assert.throws(() => paradaEmPe('padaria@0'), /padaria/);
+  for (const p of PARADAS_EM_PE) assert.ok((p.desvio?.[1] ?? 0) > 0, `${p.nome} deixa a metade de baixo para o texto`);
 });
 
-test('paradas presas: a câmera para enquanto o cartão está à mostra e viaja só na troca', () => {
-  const janela = 700, passo = 0.9 * janela;
-  // Cada parada começa uma janela antes do fim da anterior.
-  const l = arruma(['flow1@0 flow2@fim', 'lens1@0 lens2@fim', 'estudos'].slice(0, 2).flatMap((n, i) => marcosPresos(n, 1000 + i * passo, passo + janela, janela)), 99999);
-  const t = (y: number) => tempoDaRolagem(y, l), f1 = indice('flow1', PARADAS_EM_PE);
-  assert.equal(t(1000 + 0.22 * janela), f1);
-  assert.equal(t(1000 + passo - 0.22 * janela), f1 + 1);
-  assert.equal(t(1000 + passo), f1 + 1.5, 'na troca, a meio caminho');
-  assert.equal(t(1000 + passo + 0.22 * janela), f1 + 2);
-  // Parada de um nome só: câmera imóvel.
-  const [a, b] = marcosPresos('estudos', 0, passo + janela, janela);
-  assert.equal(a.t, b.t);
-  assert.ok(b.y > a.y);
-  assert.throws(() => marcosPresos('padaria', 0, 1, 1), /padaria/);
+test('quem chega por uma moldura tem por onde sair dela', () => {
+  PARADAS_EM_PE.forEach((c, i) => {
+    if (c.porta) assert.ok(PARADAS_EM_PE[i + 1]?.entra, `${c.nome} entra em "${c.porta}" e não sai`);
+    assert.ok(!(c.porta && c.via), `${c.nome} tem moldura e voo livre`);
+  });
+});
+
+test('em pé, a câmera fica parada no descanso e só voa no meio do gesto', () => {
+  const l = [{ t: 1, y: 0 }, { t: 2, y: 1000 }, { t: 3, y: 1700 }], t = (y: number) => tempoPreso(y, l);
+  assert.equal(t(0), 1);
+  assert.equal(t(100), 1);
+  assert.equal(t(1000), 2);
+  assert.equal(t(930), 2);
+  assert.ok(Math.abs(t(500) - 1.5) < 0.001);
+  assert.equal(t(5000), 3);
+  for (let y = 0, antes = 0; y < 1800; y += 5) { assert.ok(t(y) >= antes); antes = t(y); }
 });

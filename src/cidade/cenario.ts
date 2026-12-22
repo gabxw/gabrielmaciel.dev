@@ -209,17 +209,16 @@ export async function criaCenario(cena: THREE.Scene, k: Kit) {
   fio.frustumCulled = false;
   cena.add(fio);
 
-  const _p = new THREE.Vector3(), umx = V(1, 1, 1);
+  const pontosFio = curvaFio.getSpacedPoints(200), umx = V(1, 1, 1);
   return {
     luzes,
     /** Comprimento relativo do fio no ponto mais perto de um x da calçada. */
     fioEm(x: number) {
       let melhor = 0, d = 1e9;
-      for (let i = 0; i <= 200; i++) {
-        curvaFio.getPointAt(i / 200, _p);
-        const e = Math.abs(_p.x - x) + (_p.y > 1 ? 1.5 : 0);
+      pontosFio.forEach((p, i) => {
+        const e = Math.abs(p.x - x) + (p.y > 1 ? 1.5 : 0);
         if (e < d) { d = e; melhor = i / 200; }
-      }
+      });
       return melhor;
     },
     anima(tempo: number, dt: number, camera: THREE.Camera, fioAte: number) {
