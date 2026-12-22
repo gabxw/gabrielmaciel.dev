@@ -1,5 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
+import Cidade from '../components/Cidade.astro';
 import Hero from '../components/Hero.astro';
 import StackPlayground from '../components/StackPlayground.astro';
 import ProjectCover from '../components/ProjectCover.astro';
@@ -78,15 +79,26 @@ const copy = {
   },
 }[locale];
 
+// Paradas da cÃ¢mera no modo imersivo (ver src/cidade/rota.ts).
+const PARADA_DO_EMPREGO = ['roma1@0.9 roma2@fim', 'spm1@0.9 spm2@fim', 'eletrico1@0.9 eletrico2@fim'];
+const PARADA_DA_LOJA: Record<string, string> = {
+  flowforge: 'flow1@0 flow2@fim',
+  'm-lens': 'lens1@0 lens2@fim',
+  'conta-aberta': 'conta1@0 conta2@fim',
+  zapbebidas: 'zap1@0 zap2@fim',
+};
+
 const featured = projects.filter((p) => p.featured);
 const [lead, ...others] = featured;
 const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€“ ${end ? formatMonth(end, locale) : copy.present}`;
 ---
 
 <Base locale={locale} title={copy.title} description={copy.description} alternate={route('home', locale === 'pt' ? 'en' : 'pt')} current="home">
+  <Cidade locale={locale} />
   <Hero locale={locale} />
 
-  <section class="about wrap" aria-labelledby="about-title">
+  <section id="sobre" class="about wrap" aria-labelledby="about-title" data-marco="sobre1@0 sobre2@fim">
+    <div class="painel">
     <div class="about-photo">
       <AsciiPortrait locale={locale} />
     </div>
@@ -106,6 +118,7 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
         }
       </dl>
     </div>
+    </div>
   </section>
 
   <section class="path wrap" aria-labelledby="path-title">
@@ -114,8 +127,8 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
       <span class="timeline-rail" aria-hidden="true"><span class="timeline-progress" data-timeline-progress></span></span>
       <ol class="jobs">
       {
-        jobs.map((job) => (
-          <li class="job" data-reveal="fade">
+        jobs.map((job, i) => (
+          <li class="job" data-reveal="fade" data-marco={PARADA_DO_EMPREGO[i]}>
             <div class="job-head">
               <h3>{job.company}</h3>
               <p>{job.place[locale]}</p>
@@ -151,7 +164,7 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
       </ol>
     </div>
 
-    <div class="studies" data-reveal="fade">
+    <div class="studies" data-reveal="fade" data-marco="estudos@0.75">
       <h3>{copy.studyTitle}</h3>
       <ul>
         {
@@ -168,17 +181,18 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
     </div>
   </section>
 
-  <section class="work wrap" aria-labelledby="work-title">
-    <div class="work-head">
+  <section id="projetos" class="work wrap" aria-labelledby="work-title">
+    <div class="work-head" data-marco="quadra@0">
       <h2 id="work-title" class="section-title" data-reveal="title">{copy.projectsTitle}</h2>
       <p class="lede" data-reveal="fade">{copy.projectsText}</p>
     </div>
 
-    <article class="lead-project">
+    <article class="lead-project loja" data-marco={PARADA_DA_LOJA[lead.slug]}>
       <a class="lead-media" href={projectRoute(lead.slug, locale)} tabindex="-1" aria-hidden="true" data-reveal="clip">
         <ProjectCover project={lead} locale={locale} />
       </a>
-      <div class="lead-text" data-reveal="fade">
+      <div class="ficha">
+      <div class="lead-text ficha-corpo" data-reveal="fade">
         <p class="meta">{kindLabel[lead.kind][locale]}, {formatMonth(lead.start, locale)}</p>
         <h3><a href={projectRoute(lead.slug, locale)}>{lead.name}</a></h3>
         <p>{lead.summary[locale]}</p>
@@ -190,37 +204,46 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
         <ul class="tags">{lead.stack.slice(0, 6).map((s) => <li>{s}</li>)}</ul>
         <a class="btn" href={projectRoute(lead.slug, locale)}>{t.viewProject}<span class="visually-hidden">: {lead.name}</span></a>
       </div>
+      </div>
     </article>
 
     <div class="cards">
       {
         others.map((p) => (
-          <article class="project-card" data-reveal="fade">
+          <article class="project-card loja" data-reveal="fade" data-marco={PARADA_DA_LOJA[p.slug]}>
             <a class="card-media" href={projectRoute(p.slug, locale)} tabindex="-1" aria-hidden="true">
               <ProjectCover project={p} locale={locale} sizes="(min-width: 56rem) 40vw, 100vw" />
             </a>
+            <div class="ficha">
+            <div class="ficha-corpo">
             <p class="meta">
               {p.live && <span class="live-dot" aria-hidden="true" />}
               {p.live ? copy.live : kindLabel[p.kind][locale]}, {formatMonth(p.start, locale)}
             </p>
             <h3><a href={projectRoute(p.slug, locale)}>{p.name}</a></h3>
             <p>{p.summary[locale]}</p>
+            <ul class="tags so-imersivo">{p.stack.slice(0, 5).map((s) => <li>{s}</li>)}</ul>
+            <a class="btn so-imersivo" href={projectRoute(p.slug, locale)}>{t.viewProject}<span class="visually-hidden">: {p.name}</span></a>
+            </div>
+            </div>
           </article>
         ))
       }
     </div>
 
-    <a class="all-link" href={route('projects', locale)}>{copy.allProjects}</a>
+    <a class="all-link" href={route('projects', locale)} data-marco="todos@0.6">{copy.allProjects}</a>
   </section>
 
   <StackPlayground locale={locale} />
 
   {
     books.length > 0 && (
-      <section class="reading wrap" aria-labelledby="reading-title">
+      <section class="reading wrap" aria-labelledby="reading-title" data-marco="banca1@0 banca2@fim">
+        <div class="painel">
         <h2 id="reading-title" class="section-title" data-reveal="title">{copy.booksTitle}</h2>
         <BookList books={books.filter((b) => b.status === 'reading').slice(0, 3)} locale={locale} />
         <a class="all-link" href={route('books', locale)}>{copy.allBooks}</a>
+        </div>
       </section>
     )
   }
@@ -523,9 +546,9 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
       margin-bottom: 0;
     }
 
-    .cards > .project-card:last-child:nth-child(odd) > :nth-child(2) { grid-area: 2 / 2; }
-    .cards > .project-card:last-child:nth-child(odd) > :nth-child(3) { grid-area: 3 / 2; }
-    .cards > .project-card:last-child:nth-child(odd) > :nth-child(4) { grid-area: 4 / 2; }
+    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(1) { grid-area: 2 / 2; }
+    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(2) { grid-area: 3 / 2; }
+    .cards > .project-card:last-child:nth-child(odd) .ficha-corpo > :nth-child(3) { grid-area: 4 / 2; }
   }
 
   .project-card .card-media {
@@ -544,7 +567,7 @@ const range = (start: string, end?: string) => `${formatMonth(start, locale)} â€
     margin: 0.3rem 0 0.5rem;
   }
 
-  .project-card > p:last-child {
+  .project-card .ficha-corpo > p:not(.meta) {
     color: var(--ink-soft);
     max-width: 52ch;
   }

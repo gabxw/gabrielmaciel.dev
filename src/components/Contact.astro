@@ -19,7 +19,8 @@ const copy = {
 }[locale];
 ---
 
-<section id="contato" class="contact wrap" aria-labelledby="contact-title">
+<section id="contato" class="contact wrap" aria-labelledby="contact-title" data-marco="orelhao1@0 orelhao2@fim">
+  <div class="painel">
   <h2 id="contact-title" class="contact-title" data-reveal="title">{copy.title}</h2>
   <p class="lede" data-reveal="fade">{copy.text}</p>
   <div class="contact-row" data-reveal="fade">
@@ -37,6 +38,7 @@ const copy = {
     <li><a class="btn" href={contact.github} rel="me">GitHub</a></li>
   </ul>
   <p class="visually-hidden" role="status" data-copy-status></p>
+  </div>
 </section>
 
 <script>

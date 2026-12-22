@@ -14,6 +14,7 @@ const copy = {
     now: 'Atualmente é desenvolvedor full stack no Grupo Roma Brasil e criador do ZapBebidas e do AgendeCorte.',
     ledeShort: 'Desenvolvedor de software em Belo Horizonte, com foco em backend. Construo sistemas, APIs, integrações e automações.',
     nowShort: 'Hoje no Grupo Roma Brasil, com C#, Laravel, Python e PostgreSQL.',
+    enter: 'Entrar na cidade',
     drag: 'Arraste o globo para girar',
     touch: 'Toque no globo e arraste para girar',
     scroll: 'Role para continuar',
@@ -25,6 +26,7 @@ const copy = {
     now: 'He is currently a full stack developer at Grupo Roma Brasil and the creator of ZapBebidas and AgendeCorte.',
     ledeShort: 'Software developer in Belo Horizonte, Brazil, focused on backend. I build systems, APIs, integrations and automations.',
     nowShort: 'Currently at Grupo Roma Brasil, with C#, Laravel, Python and PostgreSQL.',
+    enter: 'Enter the city',
     drag: 'Drag the globe to spin it',
     touch: 'Tap the globe and drag to spin it',
     scroll: 'Scroll to continue',
@@ -34,7 +36,7 @@ const copy = {
 }[locale];
 ---
 
-<section class="hero" data-hero aria-labelledby="hero-title">
+<section class="hero" data-hero aria-labelledby="hero-title" data-marco="inicio@0">
   <canvas class="world" data-world aria-hidden="true"></canvas>
   <p class="visually-hidden">{copy.canvasLabel}</p>
 
@@ -55,7 +57,8 @@ const copy = {
       <p class="lede short">{copy.ledeShort}</p>
       <p class="now short">{copy.nowShort}</p>
       <div class="cta">
-        <a class="btn btn-primary" href={route('projects', locale)}>{t.seeProjects}</a>
+        <a class="btn btn-primary so-imersivo" href="#sobre" data-viajar>{copy.enter}</a>
+        <a class="btn btn-primary btn-projetos" href={route('projects', locale)}>{t.seeProjects}</a>
         <a class="btn" href="#contato">{t.contactCta}</a>
       </div>
     </div>
@@ -64,7 +67,7 @@ const copy = {
   <div class="wrap hero-foot" data-hero-fade>
     <p class="drag-hint" data-drag-hint hidden>{copy.drag}</p>
     <p class="touch-hint" data-touch-hint hidden>{copy.touch}</p>
-    <a class="scroll-cue" href="#about-title">
+    <a class="scroll-cue" href="#sobre">
       <span>{copy.scroll}</span>
       <span class="cue-line" aria-hidden="true"></span>
     </a>
@@ -317,6 +320,36 @@ const copy = {
     .cue-line::after {
       animation: none;
       translate: 0 0;
+    }
+  }
+
+  /* Notebook: o botão que começa o passeio tem que caber na primeira tela. */
+  @media (min-width: 56.01rem) and (max-height: 58rem) {
+    :global(html.imersivo) .hero {
+      padding-top: 1rem;
+    }
+    :global(html.imersivo) .hero-inner {
+      gap: clamp(1rem, 3svh, 2rem);
+      padding-block: 0.5rem 1rem;
+    }
+    :global(html.imersivo) .hero-title {
+      font-size: min(var(--step-display), 17svh);
+    }
+    :global(html.imersivo) .hero-intro {
+      max-width: 40rem;
+    }
+    :global(html.imersivo) .hero-intro .lede {
+      font-size: clamp(1rem, 2.5svh, var(--step-1));
+      line-height: 1.45;
+    }
+    :global(html.imersivo) .now {
+      margin-top: 0.5rem;
+    }
+    :global(html.imersivo) .cta {
+      margin-top: 1.1rem;
+    }
+    :global(html.imersivo) .hero-foot {
+      padding-bottom: 0.75rem;
     }
   }
 

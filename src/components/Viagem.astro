@@ -1,0 +1,591 @@
+---
+import type { Locale } from '../i18n/ui';
+import { ALTURA } from '../viagem/roteiro';
+import type { Textos } from '../viagem/montar';
+
+interface Props {
+  locale: Locale;
+  /** Âncora do que vem depois, para quem quer pular. */
+  depois: string;
+}
+
+const { locale, depois } = Astro.props;
+
+const copy = {
+  pt: {
+    title: 'Por dentro do FlowForge',
+    skip: 'Pular a oficina',
+    loading: 'Acendendo a forja',
+    canvasLabel: 'Uma forja em 3D: a prensa é a API, o arquivo e a estante são o PostgreSQL, a esteira é o RabbitMQ e duas bigornas são os workers.',
+    stops: [
+      { title: 'Carimbou, está gravado', text: 'A API dá um número ao pedido, grava e só então responde 202. Quem mandou não fica esperando o resto.' },
+      { title: 'Primeiro grava, depois anda', text: 'O pedido e o aviso para a fila entram juntos no PostgreSQL. Se tudo cair agora, ele continua nesta estante.' },
+      { title: 'A fila só carrega', text: 'O RabbitMQ leva o pedido até quem vai trabalhar nele. Se a esteira parar, nada some: quem manda é o banco.' },
+      { title: 'Cada martelada fica registrada', text: 'O worker faz uma etapa por vez e grava um checkpoint depois de cada uma. Se ele travar, outro continua dali.' },
+    ],
+    breakTitle: 'Agora tente quebrar',
+    breakText: 'É uma simulação com as regras do FlowForge e o tempo acelerado.',
+    controls: 'Controles da oficina',
+    logTitle: 'Registro',
+    send: 'Mandar um pedido',
+    again: 'Repetir o pedido',
+    queueOff: 'Derrubar a fila',
+    queueOn: 'Religar a fila',
+    hang: 'Travar um worker',
+    pause: 'Pausar',
+    resume: 'Continuar',
+    empty: 'A oficina já está rodando. O que você fizer aparece aqui.',
+  },
+  en: {
+    title: 'Inside FlowForge',
+    skip: 'Skip the workshop',
+    loading: 'Lighting the forge',
+    canvasLabel: 'A 3D forge: the press is the API, the cabinet and the shelf are PostgreSQL, the conveyor is RabbitMQ and two anvils are the workers.',
+    stops: [
+      { title: 'Stamped means saved', text: 'The API gives the order a number, saves it, and only then answers 202. The sender does not wait for the rest.' },
+      { title: 'Save first, move later', text: 'The order and its queue message go into PostgreSQL together. If everything went down now, it would still be on this shelf.' },
+      { title: 'The queue only carries', text: 'RabbitMQ takes the order to whoever will work on it. If the belt stops, nothing is lost: the database is in charge.' },
+      { title: 'Every strike is recorded', text: 'The worker runs one step at a time and saves a checkpoint after each. If it hangs, another one picks up from there.' },
+    ],
+    breakTitle: 'Now try to break it',
+    breakText: "It is a simulation of FlowForge's rules, with time sped up.",
+    controls: 'Workshop controls',
+    logTitle: 'Log',
+    send: 'Send an order',
+    again: 'Repeat the order',
+    queueOff: 'Take the queue down',
+    queueOn: 'Bring the queue back',
+    hang: 'Hang a worker',
+    pause: 'Pause',
+    resume: 'Resume',
+    empty: 'The workshop is already running. What you do shows up here.',
+  },
+}[locale];
+
+const textos: Textos = {
+  pt: {
+    fila: 'RabbitMQ',
+    seu: 'seu pedido',
+    recusado: 'recusado',
+    chave: 'pedido',
+    contas: { aceitos: 'Aceitos', concluidos: 'concluídos', desconhecidos: 'sem resposta', perdidos: 'perdidos' },
+    registro: {
+      aceito: '{chave} gravado como {exec}. Resposta: 202.',
+      repetido: 'Mesma chave, mesma resposta: {chave} já é {exec}. Nada roda duas vezes.',
+      'fila-caiu': 'Fila fora do ar. A API continua aceitando, e os pedidos esperam na estante.',
+      'fila-voltou': 'Fila de volta. Na estante: {esperando}. Saem em ordem.',
+      'fila-voltou-vazia': 'Fila de volta. Ninguém ficou esperando.',
+      'worker-travou': 'Worker {worker} travou com {exec} na bigorna, depois de {etapa} de 4 etapas.',
+      'posse-venceu': 'O prazo do worker {worker} venceu. {exec} volta para a estante.',
+      retomada: 'Worker {worker} assumiu {exec} na etapa {etapa}, geração {geracao}.',
+      recusado: 'Worker {worker} voltou e tentou gravar com a geração {geracao}. Recusado: {exec} não é mais dele.',
+      concluida: '{exec} concluído.',
+      desconhecida: '{exec} parou no meio do POST. Não foi reenviado: terminou com resultado desconhecido.',
+      cheio: 'A estante desta demonstração cabe 9 pedidos. Espere um sair.',
+      armado: 'Ninguém está trabalhando agora. O próximo worker que pegar um pedido vai travar.',
+      ja: 'Um worker por vez. Espere o outro voltar.',
+    },
+  },
+  en: {
+    fila: 'RabbitMQ',
+    seu: 'your order',
+    recusado: 'refused',
+    chave: 'order',
+    contas: { aceitos: 'Accepted', concluidos: 'completed', desconhecidos: 'unanswered', perdidos: 'lost' },
+    registro: {
+      aceito: '{chave} saved as {exec}. Answer: 202.',
+      repetido: 'Same key, same answer: {chave} is already {exec}. Nothing runs twice.',
+      'fila-caiu': 'Queue is down. The API keeps accepting, and orders wait on the shelf.',
+      'fila-voltou': 'Queue is back. On the shelf: {esperando}. They leave in order.',
+      'fila-voltou-vazia': 'Queue is back. Nobody was waiting.',
+      'worker-travou': 'Worker {worker} hung with {exec} on the anvil, after {etapa} of 4 steps.',
+      'posse-venceu': "Worker {worker}'s lease expired. {exec} goes back to the shelf.",
+      retomada: 'Worker {worker} took over {exec} at step {etapa}, generation {geracao}.',
+      recusado: 'Worker {worker} came back and tried to write with generation {geracao}. Refused: {exec} is no longer its own.',
+      concluida: '{exec} completed.',
+      desconhecida: '{exec} stopped in the middle of the POST. Not sent again: it ended with an unknown result.',
+      cheio: 'This demo shelf holds 9 orders. Wait for one to leave.',
+      armado: 'Nobody is working right now. The next worker to pick up an order will hang.',
+      ja: 'One worker at a time. Wait for the other one to come back.',
+    },
+  },
+}[locale];
+---
+
+<section id="oficina" class="viagem" aria-labelledby="viagem-titulo" data-viagem data-textos={JSON.stringify(textos)} style={`--telas: ${ALTURA}`}>
+  <canvas class="forja" data-forja aria-hidden="true"></canvas>
+  <div class="palco" data-palco>
+    <h2 id="viagem-titulo" class="visually-hidden">{copy.title}</h2>
+    <p class="visually-hidden">{copy.canvasLabel}</p>
+    <p class="acendendo" aria-hidden="true">{copy.loading}</p>
+    <a class="pular" href={depois}>{copy.skip}</a>
+
+    <ol class="paradas">
+      {
+        copy.stops.map((s) => (
+          <li data-parada>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </li>
+        ))
+      }
+    </ol>
+
+    <div class="sabotagem" data-sabotagem tabindex="-1" role="group" aria-labelledby="sabotagem-titulo">
+      <div class="fala">
+        <h3 id="sabotagem-titulo">{copy.breakTitle}</h3>
+        <p>{copy.breakText}</p>
+      </div>
+      <div class="botoes" role="group" aria-label={copy.controls}>
+        <button type="button" class="principal" data-acao="mandar">{copy.send}</button>
+        <button type="button" data-acao="repetir">{copy.again}</button>
+        <button type="button" data-acao="fila" data-ativo="false" data-desligado={copy.queueOff} data-ligado={copy.queueOn}><span data-rotulo>{copy.queueOff}</span></button>
+        <button type="button" data-acao="travar">{copy.hang}</button>
+      </div>
+      <div class="diario">
+        <div class="diario-topo">
+          <p data-contas></p>
+          <button type="button" class="discreto" data-acao="pausa" data-ativo="false" data-desligado={copy.pause} data-ligado={copy.resume}><span data-rotulo>{copy.pause}</span></button>
+        </div>
+        <ol data-registro data-vazio={copy.empty} aria-label={copy.logTitle}></ol>
+        <p class="visually-hidden" role="status" data-situacao></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const raiz = document.querySelector<HTMLElement>('[data-viagem]')!;
+
+  function temWebGL() {
+    try {
+      return !!document.createElement('canvas').getContext('webgl2');
+    } catch {
+      return false;
+    }
+  }
+  const com3d = temWebGL();
+  if (!com3d) raiz.classList.add('sem3d');
+  const comeca = () => import('../viagem/montar').then(({ montarViagem }) => montarViagem(raiz, JSON.parse(raiz.dataset.textos!), com3d));
+  if ('requestIdleCallback' in window) requestIdleCallback(comeca, { timeout: 900 });
+  else setTimeout(comeca, 300);
+</script>
+
+<style is:global>
+  /* Global de propósito: os estados (viva, acesa, na-forja) entram por script. Tudo fica sob .viagem. */
+  /* A forja tem luz própria: as cores daqui não mudam com o tema. */
+  .viagem {
+    --papel: #f7efe2;
+    --papel-suave: #d9cbbb;
+    --fuligem: #120c0d;
+    --brasa: #ff9a4d;
+    --menta: #6ff0a2;
+    position: relative;
+    /* Sai da coluna do texto e ocupa a janela inteira. */
+    margin: var(--section) calc(50% - 50vw) 0;
+    color: var(--papel);
+  }
+
+  .viagem .palco {
+    position: relative;
+    background: var(--fuligem);
+    padding: clamp(2rem, 6vw, 5rem) var(--gutter);
+  }
+
+  .viagem .paradas {
+    display: grid;
+    gap: 2rem;
+    padding: 0;
+    list-style: none;
+    max-width: 40rem;
+  }
+
+  .viagem .paradas h3,
+  .viagem .fala h3 {
+    font-stretch: 78%;
+    font-weight: 780;
+    letter-spacing: -0.025em;
+    line-height: 0.94;
+  }
+
+  .viagem .paradas h3 {
+    font-size: clamp(2.3rem, 1.2rem + 4.4vw, 5rem);
+  }
+
+  .viagem .paradas p {
+    margin-top: 0.9rem;
+    max-width: 44ch;
+    font-size: var(--step-1);
+    line-height: 1.45;
+    color: var(--papel-suave);
+  }
+
+  .viagem .acendendo,
+  .viagem .pular {
+    display: none;
+  }
+
+  .viagem .sabotagem {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.35fr);
+    gap: 1rem 2rem;
+    align-items: start;
+    margin-top: 2.5rem;
+    outline: none;
+  }
+
+  .viagem .fala h3 {
+    font-size: clamp(1.9rem, 1.2rem + 1.9vw, 3rem);
+  }
+
+  .viagem .fala p {
+    margin-top: 0.6rem;
+    color: var(--papel-suave);
+  }
+
+  .viagem .botoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .viagem .sabotagem button {
+    min-height: 3rem;
+    padding: 0.55rem 0.9rem;
+    border: 1px solid #8d7a6c;
+    border-radius: 10px;
+    background: #241a1a;
+    color: var(--papel);
+    font-weight: 620;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .viagem .sabotagem button:hover {
+    border-color: var(--papel);
+    background: #342624;
+  }
+
+  .viagem .sabotagem button:active {
+    background: #46332e;
+  }
+
+  .viagem .sabotagem .principal {
+    border-color: var(--brasa);
+    background: var(--brasa);
+    color: #240d02;
+  }
+
+  .viagem .sabotagem .principal:hover {
+    background: #ffb175;
+  }
+
+  .viagem .sabotagem [data-acao='fila'][data-ativo='true'] {
+    border-color: var(--menta);
+    color: var(--menta);
+  }
+
+  .viagem :focus-visible {
+    outline: 3px solid var(--menta);
+    outline-offset: 3px;
+  }
+
+  .viagem .sabotagem:focus-visible {
+    outline: none;
+  }
+
+  .viagem .diario {
+    min-width: 0;
+  }
+
+  .viagem .diario-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    font-weight: 620;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .viagem .sabotagem .discreto {
+    min-height: 2.75rem;
+    padding: 0 0.4rem;
+    border: 0;
+    background: none;
+    color: var(--papel-suave);
+    font-weight: 500;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+
+  .viagem .sabotagem .discreto:hover {
+    color: var(--papel);
+  }
+
+  .viagem .diario ol {
+    display: grid;
+    gap: 0.4rem;
+    margin-top: 0.35rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.95rem;
+    line-height: 1.4;
+  }
+
+  .viagem .diario ol:empty::before {
+    content: attr(data-vazio);
+    color: var(--papel-suave);
+  }
+
+  .viagem .diario li {
+    color: var(--papel-suave);
+  }
+
+  .viagem .diario li:first-child {
+    color: var(--papel);
+  }
+
+  .viagem .diario li:nth-child(n + 4) {
+    display: none;
+  }
+
+  .viagem .forja {
+    background: var(--fuligem);
+  }
+
+  /* Movimento reduzido: a oficina vira uma vista parada acima do texto. */
+  @media (prefers-reduced-motion: reduce) {
+    .viagem .forja {
+      width: 100%;
+      height: min(56vw, 70svh);
+    }
+  }
+
+  .viagem.sem3d .forja {
+    display: none;
+  }
+
+  /* A viagem: só com JavaScript, WebGL e movimento liberado. */
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.js) .forja {
+      display: none;
+    }
+
+    html.js .viagem:not(.sem3d) {
+      height: calc(var(--telas) * 100svh);
+      /* O que vem depois já sobe quando a câmera sai pela boca: sem tela vazia no meio. */
+      margin-bottom: -50svh;
+
+      .forja {
+        position: fixed;
+        inset: 0 auto auto 0;
+        width: 100vw;
+        max-width: none;
+        height: 100vh;
+        height: 100lvh;
+        z-index: -1;
+        visibility: hidden;
+        pointer-events: none;
+      }
+
+      .palco {
+        position: sticky;
+        top: 0;
+        height: 100svh;
+        padding: 0;
+        background: none;
+        overflow: clip;
+        pointer-events: none;
+      }
+
+      .paradas {
+        display: contents;
+      }
+
+      .paradas li {
+        position: absolute;
+        inset: auto 0 0;
+        padding: 9rem var(--gutter) clamp(2rem, 6svh, 4.5rem);
+        background: linear-gradient(to top, rgb(14 8 9 / 0.92), rgb(14 8 9 / 0.72) 45%, transparent);
+        /* Só transparente: o leitor de tela continua lendo as quatro paradas. */
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.35s;
+      }
+
+      .paradas li > * {
+        translate: 0 1.6rem;
+        transition: translate 0.6s var(--ease-out);
+      }
+
+      .paradas li.viva {
+        opacity: 1;
+      }
+
+      .paradas li.viva > * {
+        translate: 0 0;
+      }
+
+      .paradas h3 {
+        max-width: 14ch;
+      }
+
+      .sabotagem {
+        position: absolute;
+        inset: auto 0 0;
+        margin: 0;
+        padding: 6rem var(--gutter) clamp(1.25rem, 3.5svh, 2.25rem);
+        background: linear-gradient(to top, rgb(14 8 9 / 0.96), rgb(14 8 9 / 0.86) 62%, transparent);
+        opacity: 0;
+        pointer-events: none;
+        translate: 0 1.5rem;
+        transition: opacity 0.35s, translate 0.6s var(--ease-out);
+      }
+
+      .sabotagem.viva {
+        opacity: 1;
+        pointer-events: auto;
+        translate: 0 0;
+      }
+
+      .diario ol {
+        min-height: 5.2rem;
+        align-content: start;
+      }
+
+      .pular {
+        position: absolute;
+        right: var(--gutter);
+        top: 5.75rem;
+        z-index: 2;
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 1rem;
+        border-radius: 999px;
+        background: rgb(14 8 9 / 0.78);
+        color: var(--papel);
+        font-size: var(--step--1);
+        font-weight: 600;
+        text-decoration: none;
+        pointer-events: auto;
+        opacity: 0;
+        transition: opacity 0.3s;
+      }
+
+      .pular:hover {
+        background: #342624;
+      }
+
+      .pular:focus-visible {
+        opacity: 1;
+      }
+
+      .acendendo {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        color: var(--papel-suave);
+        opacity: 0;
+      }
+    }
+
+    html.js .viagem.na-forja:not(.sem3d) .pular {
+      opacity: 1;
+    }
+
+    /* Chegou antes de a cena ficar pronta. */
+    html.js .viagem.na-forja:not(.acesa):not(.sem3d) {
+      .palco {
+        background: var(--fuligem);
+      }
+      .acendendo {
+        opacity: 1;
+      }
+    }
+  }
+
+  @media (max-width: 64rem) {
+    .viagem .sabotagem {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .viagem .fala {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 44rem) {
+    .viagem .sabotagem {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+    .viagem .fala p {
+      font-size: 0.95rem;
+      line-height: 1.4;
+    }
+    .viagem .diario li:nth-child(n + 2) {
+      display: none;
+    }
+    html.js .viagem:not(.sem3d) .diario ol {
+      min-height: 2.7rem;
+    }
+  }
+
+  /* Celular deitado: os controles viram uma faixa e a oficina continua à vista. */
+  @media (max-height: 30rem) and (min-width: 36rem) and (prefers-reduced-motion: no-preference) {
+    html.js .viagem:not(.sem3d) {
+      .sabotagem {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+        gap: 0.4rem 1.5rem;
+        padding-top: 2.5rem;
+        padding-bottom: 0.75rem;
+      }
+      .fala {
+        grid-column: auto;
+      }
+      .fala h3 {
+        font-size: 1.35rem;
+      }
+      .fala p {
+        margin-top: 0.2rem;
+        font-size: 0.8rem;
+        line-height: 1.3;
+      }
+      .botoes {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .sabotagem .botoes button {
+        min-height: 2.75rem;
+        padding: 0.25rem 0.5rem;
+        font-size: 0.85rem;
+      }
+      .diario ol {
+        min-height: 2.4rem;
+        margin-top: 0;
+        font-size: 0.85rem;
+        line-height: 1.3;
+      }
+      .diario li:nth-child(n + 2) {
+        display: none;
+      }
+      .paradas li {
+        padding: 4rem var(--gutter) 1rem;
+      }
+      .paradas h3 {
+        max-width: none;
+        font-size: 1.7rem;
+      }
+      .paradas h3 br {
+        display: none;
+      }
+      .paradas p {
+        margin-top: 0.3rem;
+        font-size: 0.95rem;
+      }
+    }
+  }
+</style>

@@ -1,10 +1,13 @@
 // Fundo da home: um único conjunto de partículas que muda de forma com a rolagem.
 // Topo: globo só com os continentes, Belo Horizonte marcada e arcos saindo dela.
-// Sobre e trajetória: um terreno em onda. Projetos em diante: uma galáxia em espiral.
+// No modo imersivo, a câmera mergulha em Belo Horizonte e a cidade assume (ver mergulho.ts).
+// Sem ele: em Sobre, um terreno em onda; de Projetos em diante, uma galáxia em espiral.
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { currentScheme } from './theme';
+import { mergulho } from './mergulho';
+import { recorteEm, suave } from '../viagem/roteiro';
 import landPoints from '../data/globe-points.json';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -117,10 +120,11 @@ const vertex = /* glsl */ `
     clip.xy += normalize(sd + 1e-5) * shock * 0.16 * clip.w;
 
     gl_Position = clip;
-    gl_PointSize = uSize * (0.55 + aRand.z * 0.9) * (1. + shock * 1.4) * uPixelRatio / -mv.z;
+    // No mergulho a câmera passa rente aos pontos: limita o tamanho e apaga os que encostam nela.
+    gl_PointSize = min(uSize * (0.55 + aRand.z * 0.9) * (1. + shock * 1.4) / -mv.z, 30.) * uPixelRatio;
 
     float globeAlpha = mix(0.18, 1., front);
-    vAlpha = min(1., mix(globeAlpha, 0.6, max(t1, t2)) + shock * 0.8) * intro;
+    vAlpha = min(1., mix(globeAlpha, 0.6, max(t1, t2)) + shock * 0.8) * intro * smoothstep(0.15, 1.1, -mv.z);
     vTone = aRand.w;
   }
 `;
@@ -270,6 +274,32 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
   ring.lookAt(bh.clone().multiplyScalar(2));
   globeGroup.add(marker, ring);
 
+  // Borda acesa do buraco por onde a cidade aparece.
+  const aroMat = new THREE.ShaderMaterial({
+    uniforms: { uTime: uniforms.uTime },
+    vertexShader: /* glsl */ `varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+    fragmentShader: /* glsl */ `
+      uniform float uTime; varying vec2 vP;
+      float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        float r = length(vP); vec2 d = vP / r;
+        // Borda clara por dentro, línguas de luz que se apagam para fora.
+        float lava = n(d * 5. + vec2(uTime * .25, -uTime * .2)) * .6 + n(d * 13. - uTime * .5) * .4;
+        float fora = (r - .98) / (.09 + lava * .34);
+        float a = 1. - smoothstep(.0, 1., fora);
+        vec3 cor = mix(vec3(.88, 1., .92), vec3(.29, .87, .5), smoothstep(0., .28, fora));
+        cor = mix(cor, vec3(.05, .42, .24), smoothstep(.28, 1., fora));
+        gl_FragColor = vec4(cor, a * a);
+      }`,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const aro = new THREE.Mesh(new THREE.RingGeometry(0.97, 1.45, 96, 1), aroMat);
+  aro.visible = false;
+  scene.add(aro);
+
   const arcMaterials: THREE.ShaderMaterial[] = [];
   DESTINATIONS.forEach((d, i) => {
     const a = bh.clone().normalize();
@@ -367,7 +397,7 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
     if (!dragging) return;
     const dx = e.clientX - lastX;
     lastX = e.clientX;
-    uniforms.uSpin.value += dx * 0.006;
+    giro += dx * 0.006;
     spinVelocity = dx * 0.25;
   });
   const endDrag = () => {
@@ -410,10 +440,12 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
   if (!reduced) {
     const about = document.querySelector('#about-title');
     const work = document.querySelector('#work-title');
-    if (about) {
+    // No modo imersivo o globo só faz a abertura.
+    const fundo = !document.documentElement.classList.contains('imersivo');
+    if (about && fundo) {
       gsap.to(morph, { a: 1, ease: 'none', scrollTrigger: { trigger: about, start: 'top 105%', end: 'top 25%', scrub: 0.8 } });
     }
-    if (work) {
+    if (work && fundo) {
       gsap.to(morph, { b: 1, ease: 'none', scrollTrigger: { trigger: work, start: 'top 105%', end: 'top 25%', scrub: 0.8 } });
     }
     // Celular: ao rolar o topo, o globo sobe do rodapé e cresce antes de virar terreno.
@@ -431,9 +463,47 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
     tmp.project(camera);
     const x = (tmp.x * 0.5 + 0.5) * innerWidth;
     const y = (-tmp.y * 0.5 + 0.5) * innerHeight;
-    const visible = !small() && facing > 0.15 && uniforms.uMorph.value < 0.25 && uniforms.uIntro.value > 0.85;
+    // Só no topo: com movimento reduzido o globo não vira terreno e o rótulo cobriria o texto.
+    const noTopo = scrollY < (hero?.offsetHeight ?? innerHeight) * 0.6;
+    const visible = noTopo && !small() && facing > 0.15 && mergulho.m < 0.12 && uniforms.uMorph.value < 0.25 && uniforms.uIntro.value > 0.85;
     label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translateY(-50%)`;
     label.style.opacity = visible ? '1' : '0';
+  }
+
+  // Mergulho: o globo vira para Belo Horizonte e a câmera desce reto nela.
+  const foco = 1 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const LONGE = camera.position.z;
+  const TILT = -0.3;
+  const deFrente = THREE.MathUtils.degToRad(BH.lat);
+  let giro = 0;
+  const cidade = new THREE.Vector3();
+  function mergulha() {
+    const m = mergulho.m;
+    const vira = suave(0, 0.35, m);
+    const frente = Math.round(giro / (Math.PI * 2)) * Math.PI * 2;
+    uniforms.uSpin.value = giro + (frente - giro) * vira;
+    uniforms.uTilt.value = TILT + (deFrente - TILT) * vira;
+    globeGroup.rotation.set(uniforms.uTilt.value, uniforms.uSpin.value, 0);
+    globeGroup.updateMatrixWorld();
+    marker.getWorldPosition(cidade);
+    const { distancia, buraco, raio } = recorteEm(m, LONGE - cidade.z, foco);
+    const centra = suave(0, 0.5, m);
+    camera.position.set(cidade.x * centra, cidade.y * centra, m > 0 ? cidade.z + distancia : LONGE);
+    const near = m > 0 ? 0.01 : 0.1;
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+    aro.visible = buraco > 0;
+    aro.position.copy(cidade);
+    aro.scale.setScalar(Math.max(buraco, 1e-4));
+    if (m <= 0) {
+      mergulho.alvo = null;
+      return;
+    }
+    cidade.project(camera);
+    mergulho.alvo = { x: (cidade.x * 0.5 + 0.5) * lastW, y: (0.5 - cidade.y * 0.5) * lastH, raio: raio * lastH * 0.5 };
   }
 
   let running = true;
@@ -443,12 +513,19 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
     if (!running) return;
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
+    // Dentro da cidade o globo está coberto: não gasta placa de vídeo.
+    if (!mergulho.ativo) {
+      if (label) label.style.opacity = '0';
+      lastScroll = scrollY;
+      requestAnimationFrame(frame);
+      return;
+    }
     uniforms.uTime.value += reduced ? 0 : dt;
 
-    if (!dragging && !reduced) {
+    if (!dragging && !reduced && mergulho.m === 0) {
       // Inércia do arraste voltando para a rotação lenta.
       spinVelocity += (0.06 - spinVelocity) * Math.min(dt * 1.5, 1);
-      uniforms.uSpin.value += spinVelocity * dt;
+      giro += spinVelocity * dt;
     }
 
     uniforms.uMorph.value = morph.a + morph.b;
@@ -470,10 +547,12 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
     const globeVisible = Math.max(0, 1 - uniforms.uMorph.value * 3) * uniforms.uIntro.value;
     const pulse = (uniforms.uTime.value * 0.7) % 1;
     ring.scale.setScalar(1 + pulse * 3.5);
-    ringMat.opacity = (1 - pulse) * globeVisible;
-    markerMat.opacity = globeVisible;
-    arcMaterials.forEach((m) => (m.uniforms.uOpacity.value = globeVisible));
-    globeGroup.rotation.set(uniforms.uTilt.value, uniforms.uSpin.value, 0);
+    // Perto da cidade o marcador e os arcos dão lugar ao buraco.
+    const longe = 1 - suave(0.04, 0.26, mergulho.m);
+    ringMat.opacity = (1 - pulse) * globeVisible * longe;
+    markerMat.opacity = globeVisible * longe;
+    arcMaterials.forEach((m) => (m.uniforms.uOpacity.value = globeVisible * longe));
+    mergulha();
     globeGroup.visible = globeVisible > 0.01;
 
     // Fora do topo o fundo fica mais discreto, para o texto ser lido com conforto.
@@ -486,6 +565,7 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
 
     renderer.render(scene, camera);
     placeLabel();
+    mergulho.depois?.();
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
@@ -499,5 +579,7 @@ export function mountWorld({ canvas, hero, label }: WorldOptions) {
     }
   });
 
+  mergulho.vivo = true;
+  mergulho.desde = performance.now();
   canvas.classList.add('is-live');
 }

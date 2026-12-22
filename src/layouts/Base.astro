@@ -30,6 +30,7 @@ const t = ui[locale];
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <script is:inline>
+      document.documentElement.classList.add('js');
       try {
         document.querySelector('meta[name="color-scheme"]').content = localStorage.getItem('color-scheme') ?? 'light dark';
       } catch {}

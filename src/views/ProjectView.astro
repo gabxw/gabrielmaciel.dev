@@ -2,7 +2,7 @@
 import { Image } from 'astro:assets';
 import Base from '../layouts/Base.astro';
 import ProjectCover from '../components/ProjectCover.astro';
-import FlowDemo from '../components/FlowDemo.astro';
+import Viagem from '../components/Viagem.astro';
 import ProjectStats from '../components/ProjectStats.astro';
 import ArchitectureDiagram from '../components/ArchitectureDiagram.astro';
 import { projects, kindLabel, type Project } from '../data/projects';
@@ -17,8 +17,8 @@ const { project: p, locale } = Astro.props;
 const t = ui[locale];
 const other: Locale = locale === 'pt' ? 'en' : 'pt';
 const copy = {
-  pt: { stack: 'Stack', when: 'Início', context: 'Contexto', kind: 'Tipo', gallery: 'Telas', crumbs: 'Caminho', numbers: 'Em números', arch: 'Arquitetura' },
-  en: { stack: 'Stack', when: 'Started', context: 'Context', kind: 'Type', gallery: 'Screens', crumbs: 'Breadcrumb', numbers: 'By the numbers', arch: 'Architecture' },
+  pt: { stack: 'Stack', when: 'Início', context: 'Contexto', kind: 'Tipo', gallery: 'Telas', crumbs: 'Caminho', numbers: 'Em números', arch: 'Arquitetura', quebrar: 'Tentar quebrar' },
+  en: { stack: 'Stack', when: 'Started', context: 'Context', kind: 'Type', gallery: 'Screens', crumbs: 'Breadcrumb', numbers: 'By the numbers', arch: 'Architecture', quebrar: 'Try to break it' },
 }[locale];
 
 const index = projects.findIndex((x) => x.slug === p.slug);
@@ -62,6 +62,7 @@ const wide = p.gallery.filter((g) => !g.phone);
       <div class="actions" data-reveal="fade">
         {p.links.site && <a class="btn btn-primary" href={p.links.site}>{p.links.siteLabel?.[locale] ?? t.visit}</a>}
         {p.links.repo && <a class:list={['btn', { 'btn-primary': !p.links.site }]} href={p.links.repo}>{t.source}</a>}
+        {p.slug === 'flowforge' && <a class="btn" href="#oficina">{copy.quebrar}</a>}
       </div>
     </header>
 
@@ -115,14 +116,12 @@ const wide = p.gallery.filter((g) => !g.phone);
     </div>
 
     {p.slug === 'flowforge' && (
-      <div class="demo-block">
-        <FlowDemo locale={locale} />
-      </div>
+      <Viagem locale={locale} depois={p.gallery.length ? '#telas' : '#related-title'} />
     )}
 
     {
       p.gallery.length > 0 && (
-        <section class="gallery" aria-label={copy.gallery}>
+        <section id="telas" class="gallery" aria-label={copy.gallery}>
           {wide.map((g) => (
             <figure data-reveal="clip">
               <Image src={g.image} alt={g.alt[locale]} widths={[720, 1080, 1440]} sizes="(min-width: 82rem) 80rem, 100vw" />
@@ -321,11 +320,6 @@ const wide = p.gallery.filter((g) => !g.phone);
     color: var(--signal-text);
   }
 
-  .demo-block {
-    margin-top: var(--section);
-    padding-top: 2.5rem;
-    border-top: 1px solid var(--line);
-  }
 
   .gallery {
     display: grid;

@@ -1,0 +1,440 @@
+---
+import { getImage } from 'astro:assets';
+import conta from '../assets/projects/contaaberta-inicio.png';
+import mlens from '../assets/projects/mlens-cover.png';
+import zap from '../assets/projects/zapbebidas-home.png';
+import type { TextosCidade } from '../cidade/base';
+import type { Locale } from '../i18n/ui';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const url = async (src: ImageMetadata, width: number) => (await getImage({ src, width, format: 'webp', quality: 82 })).src;
+// As telas de verdade dos projetos aparecem dentro das lojas.
+const telas = { 'm-lens': await url(mlens, 1100), 'conta-aberta': await url(conta, 560), zapbebidas: await url(zap, 900) };
+const textos: TextosCidade = {
+  pt: {
+    empresas: ['Grupo Roma Brasil', 'SPM Infor', 'Universo Elétrico'] as [string, string, string],
+    custos: ['Seguro', 'IPVA', 'Manutenção', 'Desvalorização', 'Rendimento'],
+    quadro: ['Novo', 'Preparo', 'Entrega'] as [string, string, string],
+    banca: 'Livros',
+    obra: 'Ferramentas',
+  },
+  en: {
+    empresas: ['Grupo Roma Brasil', 'SPM Infor', 'Universo Elétrico'] as [string, string, string],
+    custos: ['Insurance', 'Road tax', 'Maintenance', 'Depreciation', 'Returns'],
+    quadro: ['New', 'Packing', 'Delivery'] as [string, string, string],
+    banca: 'Books',
+    obra: 'Tools',
+  },
+}[locale];
+---
+
+<script is:inline>
+  // Decide antes de a página aparecer, para o layout não pular: sem 3D, com movimento
+  // reduzido, economia de dados ou aparelho muito fraco, o site segue no formato simples.
+  (() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (navigator.connection?.saveData || navigator.hardwareConcurrency <= 2) return;
+    // Só o teste barato: criar um contexto aqui seguraria a primeira pintura. Se ele falhar depois, a classe sai.
+    if (!('WebGL2RenderingContext' in window)) return;
+    document.documentElement.classList.add('imersivo');
+  })();
+</script>
+
+<canvas class="cidade" data-cidade data-telas={JSON.stringify(telas)} data-textos={JSON.stringify(textos)} aria-hidden="true"></canvas>
+
+<script>
+  import { mergulho } from '../scripts/mergulho';
+
+  const canvas = document.querySelector<HTMLCanvasElement>('[data-cidade]')!;
+  const raiz = document.documentElement;
+  const temWebGL = () => {
+    try {
+      return !!document.createElement('canvas').getContext('webgl2');
+    } catch {
+      return false;
+    }
+  };
+  // Troca já para o formato simples, antes de alguém começar a ler.
+  if (raiz.classList.contains('imersivo') && !temWebGL()) raiz.classList.remove('imersivo');
+  if (raiz.classList.contains('imersivo')) {
+    const comeca = () =>
+      import('../cidade/montar')
+        .then(({ montarCidade }) => montarCidade(canvas, JSON.parse(canvas.dataset.telas!), JSON.parse(canvas.dataset.textos!)))
+        .catch((e) => {
+          console.error('A cidade não carregou; o site segue no formato simples.', e);
+          raiz.classList.remove('imersivo', 'na-cidade');
+        });
+    // O globo primeiro: a cidade é montada por trás enquanto ele se forma.
+    const espera = performance.now();
+    const olha = () => (mergulho.vivo || performance.now() - espera > 2500 ? setTimeout(comeca, 120) : setTimeout(olha, 60));
+    olha();
+  } else canvas.remove();
+</script>
+
+<style is:global>
+  .cidade {
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    height: 100lvh;
+    z-index: -1;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  html:not(.imersivo) .so-imersivo {
+    display: none !important;
+  }
+
+  html:not(.imersivo) :is(.painel, .ficha, .project-card .ficha-corpo) {
+    display: contents;
+  }
+
+  html.imersivo {
+    --fundo-painel: color-mix(in oklab, var(--bg) 88%, transparent);
+    --respiro: 78svh;
+
+    .world {
+      z-index: -2;
+    }
+    &.na-cidade :is(.world, .bh-label) {
+      visibility: hidden;
+    }
+    &.na-cidade :is(.drag-hint, .touch-hint) {
+      display: none;
+    }
+
+    .hero {
+      cursor: auto;
+    }
+    /* No modo imersivo o botão principal é o de entrar. */
+    .hero .btn-projetos {
+      border-color: var(--line-strong) !important;
+      background: none !important;
+      color: var(--ink) !important;
+    }
+    .hero .btn-projetos:hover {
+      border-color: var(--ink) !important;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: -6rem auto 0 calc(50% - 50vw);
+      width: min(72rem, 78vw);
+      z-index: -1;
+      background: linear-gradient(to right, color-mix(in oklab, var(--bg) 92%, transparent) 25%, color-mix(in oklab, var(--bg) 78%, transparent) 60%, transparent);
+      pointer-events: none;
+    }
+    .hero-inner::before {
+      display: none;
+    }
+    .work-head::before {
+      content: '';
+      position: absolute;
+      inset: 0 auto auto calc(50% - 50vw);
+      width: min(52rem, 80vw);
+      height: 74svh;
+      z-index: -1;
+      background: radial-gradient(farthest-side at 22% 34%, color-mix(in oklab, var(--bg) 86%, transparent) 30%, transparent);
+      pointer-events: none;
+    }
+
+    .path > .section-title {
+      width: fit-content;
+      padding: 0.12em 0.5em 0.2em;
+      border-radius: 16px;
+      background: var(--fundo-painel);
+    }
+
+    :is(.painel, .job, .studies, .ficha-corpo) {
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--fundo-painel);
+      padding: clamp(1.25rem, 0.8rem + 1.6vw, 2.25rem);
+    }
+
+    /* Sobre */
+    .about {
+      display: block;
+      margin: 0 auto;
+      padding-top: var(--respiro);
+      padding-bottom: 35svh;
+    }
+    .about .painel {
+      display: grid;
+      gap: 1.75rem;
+      width: min(100%, 41rem);
+      margin-left: auto;
+    }
+    .about-photo {
+      max-width: 15rem;
+    }
+    .prose {
+      font-size: 1.125rem;
+    }
+
+    /* Trajetória: um quadro por empresa, com a rua à vista entre eles */
+    .path {
+      margin-top: 0;
+      padding-top: var(--respiro);
+      padding-bottom: 30svh;
+    }
+    .path > *,
+    .job,
+    .studies {
+      width: min(100%, 41rem);
+      margin-left: auto;
+    }
+    .timeline {
+      margin-top: 1.5rem;
+    }
+    .timeline-rail {
+      display: none;
+    }
+    .jobs {
+      display: block;
+    }
+    .job + .job,
+    .studies {
+      margin-top: var(--respiro);
+    }
+    .job,
+    .studies {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 1.25rem;
+    }
+    .job-head,
+    .studies h3 {
+      padding-left: 0;
+    }
+    .role {
+      padding-left: 1.75rem;
+    }
+    .dot {
+      left: 0;
+    }
+    .studies ul {
+      padding-left: 0;
+    }
+
+    /* Projetos: cada loja prende a tela enquanto a câmera entra */
+    .work {
+      margin-top: 0;
+    }
+    .work-head {
+      position: relative;
+      display: block;
+      min-height: 130svh;
+      padding-top: max(6.5rem, 13svh);
+    }
+    .work-head .section-title {
+      font-size: var(--step-display);
+      font-stretch: 75%;
+      line-height: 0.86;
+    }
+    .work-head .lede {
+      width: fit-content;
+      max-width: 27rem;
+      margin-top: 1.25rem;
+      padding: 0.9rem 1.2rem;
+      border-radius: 16px;
+      background: var(--fundo-painel);
+    }
+    .lead-project,
+    .cards {
+      display: block;
+      margin-top: 0;
+    }
+    :is(.lead-media, .card-media) {
+      display: none !important;
+    }
+    .loja {
+      display: block !important;
+      height: 215svh;
+    }
+    .ficha {
+      position: sticky;
+      top: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      height: 100svh;
+      padding-bottom: clamp(1rem, 4svh, 2.5rem);
+      pointer-events: none;
+    }
+    .ficha-corpo {
+      width: min(100%, 29rem);
+      pointer-events: auto;
+    }
+    .ficha-corpo h3 {
+      margin: 0.35rem 0 0.7rem;
+      font-size: var(--step-4) !important;
+      font-stretch: 78%;
+      letter-spacing: -0.025em;
+    }
+    .ficha-corpo > p:not(.meta) {
+      color: var(--ink) !important;
+      font-size: 1.0625rem !important;
+      line-height: 1.5;
+    }
+    .ficha-corpo .tags {
+      margin: 1rem 0 1.25rem;
+    }
+    /* Os quatro projetos com o mesmo peso; os números ficam na página de cada um. */
+    .ficha-corpo .lead-stats {
+      display: none;
+    }
+    .all-link {
+      margin: 70svh 0 45svh;
+      padding: 0.5rem 1.2rem 0.6rem;
+      border-radius: 999px;
+      background: var(--fundo-painel);
+      font-size: var(--step-2);
+    }
+
+    /* Ferramentas, leitura e contato */
+    .stack {
+      margin-top: 0;
+      padding-block: 62svh 30svh;
+    }
+    .stack-copy {
+      padding: clamp(1.25rem, 0.8rem + 1.6vw, 2.25rem);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--fundo-painel);
+    }
+    .pit {
+      border-color: transparent;
+      background: linear-gradient(to bottom, transparent 55%, color-mix(in oklab, var(--bg) 55%, transparent));
+    }
+    section.reading {
+      margin-top: 0;
+      padding-block: var(--respiro) 35svh;
+    }
+    section.reading .painel {
+      width: min(100%, 40rem);
+    }
+    section.reading .books {
+      grid-template-columns: minmax(0, 1fr);
+      margin-top: 1.75rem;
+    }
+    section.reading .book {
+      display: grid;
+      grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr);
+      grid-template-rows: repeat(5, auto) 1fr;
+      column-gap: 1.5rem;
+      justify-items: start;
+      align-content: start;
+    }
+    section.reading .cover {
+      grid-row: 1 / span 6;
+      margin-bottom: 0;
+      padding: 0.8rem;
+    }
+    section.reading .book > :not(.cover) {
+      grid-column: 2;
+    }
+    section.reading .store {
+      margin-top: 1rem;
+    }
+    section.reading .all-link {
+      margin: 1.75rem 0 0;
+      padding: 0;
+      background: none;
+      font-size: var(--step-1);
+    }
+    .contact {
+      margin-top: 0;
+      padding-block: var(--respiro) 28svh;
+      border-top: 0;
+      /* Quem vem pelo link quer o contato, não a vista: o painel já chega na tela. */
+      scroll-margin-top: calc(14svh - var(--respiro));
+    }
+    .contact .painel {
+      width: min(100%, 40rem);
+    }
+    .contact .email {
+      font-size: clamp(1.2rem, 0.8rem + 1.6vw, 2rem);
+    }
+    .site-footer {
+      margin-top: 0;
+      background: var(--fundo-painel);
+    }
+
+    @media (max-width: 56rem) {
+      --respiro: 74svh;
+      .scroll-cue {
+        padding: 0.35rem 0.8rem;
+        border-radius: 999px;
+        background: var(--fundo-painel);
+      }
+      .work-head::before {
+        width: 100vw;
+        height: 60svh;
+      }
+      .hero::before {
+        width: 100vw;
+        background: linear-gradient(to bottom, color-mix(in oklab, var(--bg) 86%, transparent) 62%, transparent 92%);
+      }
+      .about-photo {
+        max-width: 11rem;
+      }
+      .ficha-corpo {
+        width: 100%;
+      }
+      .ficha-corpo h3 {
+        font-size: 2.2rem !important;
+      }
+      .ficha-corpo > p:not(.meta) {
+        font-size: 1rem !important;
+      }
+    }
+
+
+    /* Celular deitado: cartões estreitos, para a cena continuar à vista. */
+    @media (max-height: 34rem) and (min-width: 36rem) {
+      .about .painel,
+      .path > *,
+      .job,
+      .studies,
+      section.reading .painel,
+      .contact .painel {
+        width: min(100%, 56vw);
+      }
+      .job,
+      .studies {
+        width: 100%;
+      }
+      .ficha {
+        padding-bottom: 0.75rem;
+      }
+      .ficha-corpo {
+        width: min(48vw, 25rem);
+        padding: 0.9rem 1.1rem;
+      }
+      .ficha-corpo h3 {
+        margin: 0.1rem 0 0.35rem;
+        font-size: 1.7rem !important;
+      }
+      .ficha-corpo > p:not(.meta) {
+        font-size: 0.9375rem !important;
+        line-height: 1.4;
+      }
+      .ficha-corpo .tags {
+        display: none;
+      }
+      .ficha-corpo .btn {
+        margin-top: 0.7rem;
+      }
+      .work-head {
+        padding-top: 5.25rem;
+      }
+    }
+  }
+</style>
